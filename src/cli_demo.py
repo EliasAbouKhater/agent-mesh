@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
@@ -21,7 +21,7 @@ from .state import Membership
 
 def seed_mesh() -> None:
     """Seed a manager + two pre-approved members for a runnable demo."""
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     store.upsert_member(
         Membership(handle="manager", role="manager", display_name="Team Manager",
                    joined_at=now, requested_at=now)

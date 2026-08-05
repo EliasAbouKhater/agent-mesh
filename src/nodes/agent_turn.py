@@ -11,6 +11,7 @@ from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
 
 from .. import memory, store
 from ..state import MeshState
@@ -28,7 +29,7 @@ def _build_llm() -> ChatOpenAI:
     """OpenAI-compatible client — works with DeepSeek, OpenAI, OpenRouter, Ollama."""
     return ChatOpenAI(
         model=os.environ.get("LLM_MODEL", "deepseek-chat"),
-        api_key=os.environ.get("LLM_API_KEY", ""),
+        api_key=SecretStr(os.environ.get("LLM_API_KEY", "")),
         base_url=os.environ.get("LLM_BASE_URL", "https://api.deepseek.com/v1"),
         temperature=0.2,
     )

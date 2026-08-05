@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from src import store
 from src.graph import invoke
@@ -17,12 +17,12 @@ class TestRouting:
 
     def test_registered_manager_route(self, no_llm):
         store.upsert_member(Membership(handle="mgr", role="manager", display_name="M",
-                                        joined_at=datetime.now(UTC)))
+                                        joined_at=datetime.now(timezone.utc)))
         reply = invoke("mgr", "queue status?")
         assert "offline mode" in reply.lower()
 
     def test_registered_member_route(self, no_llm):
         store.upsert_member(Membership(handle="mem", role="member", display_name="M",
-                                        joined_at=datetime.now(UTC)))
+                                        joined_at=datetime.now(timezone.utc)))
         reply = invoke("mem", "help")
         assert "offline mode" in reply.lower()

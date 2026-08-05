@@ -6,7 +6,7 @@ from it and return partial updates that LangGraph merges back in.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from langchain_core.messages import BaseMessage
@@ -24,7 +24,7 @@ class Membership(BaseModel):
     display_name: str
     telegram_user_id: int | None = None
     joined_at: datetime | None = None
-    requested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    requested_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class JoinRequest(BaseModel):
@@ -34,7 +34,7 @@ class JoinRequest(BaseModel):
     display_name: str
     telegram_user_id: int | None
     reason: str = ""
-    requested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    requested_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ContributionCandidate(BaseModel):
@@ -49,7 +49,7 @@ class ContributionCandidate(BaseModel):
     solution: str
     tags: list[str] = Field(default_factory=list)
     similar_ids: list[str] = Field(default_factory=list)  # populated by dedup node
-    submitted_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     status: Literal["pending", "approved", "rejected"] = "pending"
     manager_note: str = ""
 

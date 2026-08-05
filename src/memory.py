@@ -8,7 +8,7 @@ opening the file.
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
@@ -38,7 +38,7 @@ def append(handle: str, note: str) -> None:
     with _LOCK:
         p = _path(handle)
         p.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M")
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
         entry = f"- [{stamp}] {note.strip()}\n"
         with p.open("a", encoding="utf-8") as f:
             f.write(entry)

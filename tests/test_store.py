@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from src import store
 from src.state import ContributionCandidate, JoinRequest, Membership
@@ -11,7 +11,7 @@ from src.state import ContributionCandidate, JoinRequest, Membership
 class TestMembers:
     def test_upsert_and_get(self):
         m = Membership(handle="member_x", role="member", display_name="X",
-                       joined_at=datetime.now(UTC))
+                       joined_at=datetime.now(timezone.utc))
         store.upsert_member(m)
         got = store.get_member("member_x")
         assert got is not None

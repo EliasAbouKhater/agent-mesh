@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from src import store
 from src.state import Membership
@@ -29,7 +29,7 @@ class TestJoinFlow:
 
     def test_request_for_existing_member_short_circuits(self):
         store.upsert_member(Membership(handle="existing", role="member", display_name="E",
-                                       joined_at=datetime.now(UTC)))
+                                       joined_at=datetime.now(timezone.utc)))
         out = request_join.invoke({"handle": "existing", "display_name": "E", "reason": ""})
         assert "already exists" in out.lower()
 

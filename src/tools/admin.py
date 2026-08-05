@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from langchain_core.tools import tool
 
@@ -35,7 +35,7 @@ def approve_join(handle: str) -> str:
             role="member",
             display_name=req.display_name,
             telegram_user_id=req.telegram_user_id,
-            joined_at=datetime.now(UTC),
+            joined_at=datetime.now(timezone.utc),
             requested_at=req.requested_at,
         )
     )
