@@ -12,8 +12,6 @@
 
 Small operational teams need something between "a group chat" and "a full ticketing system." The pattern that works: **one agent per person**, each with its own memory and skills, coordinated through a manager agent that holds admin rights over shared state. This repo is a clean-room implementation of that pattern.
 
-Recruiter view: this is a portfolio showcase of multi-agent orchestration with LangGraph, model-agnostic LLM calls, tool-based agent capabilities, and a real approval-gated workflow.
-
 ---
 
 ## Architecture
