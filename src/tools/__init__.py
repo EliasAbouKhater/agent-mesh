@@ -1,0 +1,40 @@
+"""Tool exports — grouped by who can call them."""
+
+from .admin import (
+    approve_contribution,
+    approve_join,
+    broadcast,
+    inspect_member,
+    list_pending_contributions,
+    list_pending_joins,
+    reject_contribution,
+    reject_join,
+)
+from .member import escalate, log_solution, request_join
+from .memory_tool import read_own_memory, update_own_memory
+from .search import check_similar, search_knowledge
+
+MEMBER_TOOLS = [
+    search_knowledge,
+    check_similar,
+    log_solution,
+    escalate,
+    read_own_memory,
+    update_own_memory,
+]
+
+MANAGER_TOOLS = [
+    *MEMBER_TOOLS,
+    list_pending_joins,
+    approve_join,
+    reject_join,
+    list_pending_contributions,
+    approve_contribution,
+    reject_contribution,
+    broadcast,
+    inspect_member,
+]
+
+PUBLIC_TOOLS = [request_join]  # available before joining the mesh
+
+__all__ = ["MANAGER_TOOLS", "MEMBER_TOOLS", "PUBLIC_TOOLS"]

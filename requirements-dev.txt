@@ -1,0 +1,10 @@
+# CI-lightweight: pytest + langgraph core. Heavy runtime pins (telegram, langchain-openai)
+# are installed too because our tests import graph modules that transitively need them.
+langgraph>=0.2.50
+langchain-core>=0.3.20
+langchain-openai>=0.2.10
+pydantic>=2.9.0
+httpx>=0.27.0
+python-dotenv>=1.0.1
+pytest==8.3.3
+pytest-asyncio==0.24.0
