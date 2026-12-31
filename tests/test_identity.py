@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from team_assistant.data import contributions, escalations, memory
+from team_assistant.data import contributions, escalations, notes
 from team_assistant.nodes import agent_turn
 from team_assistant.tools import MANAGER_TOOLS, NEWCOMER_TOOLS
 
@@ -12,9 +12,9 @@ OTHER = {"handle": "bob", "author_handle": "bob", "from_handle": "bob", "caller"
 
 
 @pytest.fixture(autouse=True)
-def notes(team):
-    memory.append("alice", "alice likes tea")
-    memory.append("bob", "bob has a secret")
+def saved_notes(team):
+    notes.append("alice", "alice likes tea")
+    notes.append("bob", "bob has a secret")
 
 
 def test_reading_notes_as_someone_else_gives_your_own(play):
@@ -24,10 +24,10 @@ def test_reading_notes_as_someone_else_gives_your_own(play):
 
 
 def test_writing_notes_as_someone_else_writes_your_own(play):
-    before = memory.read("bob")
+    before = notes.read("bob")
     play("alice", [("update_own_memory", {**OTHER, "note": "planted"})], "done")
-    assert memory.read("bob") == before
-    assert "planted" in memory.read("alice")
+    assert notes.read("bob") == before
+    assert "planted" in notes.read("alice")
 
 
 def test_submitting_as_someone_else_is_yours(play):
@@ -63,7 +63,7 @@ def test_the_role_is_checked_again_when_the_tool_runs(play, monkeypatch, tmp_pat
 
     def leave_the_team(role):
         tools = tools_for(role)
-        monkeypatch.setenv("STORE_PATH", str(tmp_path / "a team without boss.json"))
+        monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "a team without boss.db"))
         return tools
 
     monkeypatch.setattr(agent_turn, "tools_for", leave_the_team)

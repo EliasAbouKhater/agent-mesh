@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from .. import settings
-from ..data import memory
+from ..data import notes
 from ..state import TeamState
 from ..tools import tools_for
 from ..tools.run import run_tool
@@ -38,11 +38,11 @@ def _build_llm() -> ChatOpenAI:
 
 def _render_system(prompt_file: str, handle: str, display_name: str) -> str:
     template = _load_prompt(prompt_file)
-    notes = memory.read(handle) if handle else ""
+    kept = notes.read(handle) if handle else ""
     return template.format(
         handle=handle,
         display_name=display_name,
-        memory=notes or "(no memory yet)",
+        memory=kept or "(no memory yet)",
     )
 
 

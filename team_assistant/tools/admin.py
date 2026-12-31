@@ -7,7 +7,7 @@ from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
-from ..data import contributions, escalations, joins, members, memory, outbox
+from ..data import contributions, escalations, joins, members, notes, outbox
 from ..state import Caller
 from ..text import one_line
 
@@ -97,5 +97,5 @@ def inspect_member(handle: str) -> str:
     m = members.by_handle(handle)
     if not m:
         return f"No member '{handle}'."
-    notes = memory.read(handle) or "(empty)"
-    return f"Member {handle} ({one_line(m.display_name)}, joined {m.joined_at:%Y-%m-%d}):\n\n{notes}"
+    kept = notes.read(m.handle) or "(empty)"
+    return f"Member {m.handle} ({one_line(m.display_name)}, joined {m.joined_at:%Y-%m-%d}):\n\n{kept}"

@@ -15,6 +15,16 @@ HANDLE_PATTERN = r"^[a-z][a-z0-9_]{1,30}$"
 Handle = Annotated[str, StringConstraints(pattern=HANDLE_PATTERN)]
 
 
+# Text somebody has to fill in.
+Filled = Annotated[str, StringConstraints(pattern=r"\S")]
+NoteText = Annotated[str, StringConstraints(pattern=r"\S", max_length=1_000)]
+
+
+def canonical_handle(typed: str) -> str:
+    """The one spelling of a handle that is stored and compared."""
+    return typed.strip().lower()
+
+
 def now() -> datetime:
     """The time records are stamped with."""
     return datetime.now(timezone.utc)
@@ -34,7 +44,7 @@ class Member(BaseModel):
 
     handle: Handle
     role: Role
-    display_name: str
+    display_name: Filled
     sender: Sender
     joined_at: datetime = Field(default_factory=now)
 
@@ -44,7 +54,7 @@ class JoinRequest(BaseModel):
 
     id: str  # J1, J2, ...
     handle: Handle
-    display_name: str
+    display_name: Filled
     sender: Sender
     reason: str = ""
     requested_at: datetime = Field(default_factory=now)
@@ -57,9 +67,9 @@ class Contribution(BaseModel):
 
     id: str  # C1, C2, ...
     author_handle: Handle
-    title: str
-    problem: str
-    solution: str
+    title: Filled
+    problem: Filled
+    solution: Filled
     tags: list[str] = Field(default_factory=list)
     submitted_at: datetime = Field(default_factory=now)
     status: Status = "pending"
@@ -71,8 +81,17 @@ class Escalation(BaseModel):
 
     id: str  # E1, E2, ...
     from_handle: Handle
-    message: str
+    message: Filled
     sent_at: datetime = Field(default_factory=now)
+
+
+class Note(BaseModel):
+    """A lasting fact an assistant keeps about its person."""
+
+    id: str  # T1, T2, ...
+    handle: Handle
+    text: NoteText
+    created_at: datetime = Field(default_factory=now)
 
 
 class Notice(BaseModel):
@@ -80,6 +99,6 @@ class Notice(BaseModel):
 
     id: str  # N1, N2, ...
     to: Sender
-    text: str
+    text: Filled
     created_at: datetime = Field(default_factory=now)
     delivered: bool = False

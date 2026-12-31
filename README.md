@@ -55,6 +55,8 @@ The role decides which tools the model is offered, and is looked up again when a
 
 Broadcasts, escalations and the manager's decisions wait in an outbox. Each person gets theirs below the next reply they receive, and a message counts as delivered only after it was sent.
 
+Everything is kept in one SQLite file, so the command line and the Telegram bot can run at the same time. Every record is checked when it is written and when it is read.
+
 A search that failed says it could not check. It never passes for "no match".
 
 ## Quick start
@@ -86,12 +88,10 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 | `LLM_MODEL` | Model name at that endpoint | DeepSeek's small model, named in `settings.py` |
 | `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
 | `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search says it could not check |
-| `STORE_PATH` | JSON file with members, requests, contributions, escalations and waiting messages | `./data/team.json` |
-| `MEMORY_ROOT` | Folder with one notes file per person | `./data/memory` |
+| `DATABASE_PATH` | SQLite file with everything the app keeps | `./data/team.db` |
 
 ## Limits today
 
-- The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once. The manager works on the command line: to let a Telegram user in, stop the bot, approve the request there and start the bot again.
 - Every message starts a new chat: the assistant remembers its notes, not what was said before.
 - The repo has no knowledge base of its own yet, so an approved solution is recorded but can't be searched.
 - Nobody is written to first: a message waits until its reader writes something.
