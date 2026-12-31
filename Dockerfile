@@ -6,6 +6,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY team_assistant ./team_assistant
+COPY handbook ./handbook
 
 ENV PYTHONUNBUFFERED=1
 

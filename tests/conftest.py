@@ -1,8 +1,10 @@
-"""Test config — keep the database in a temp dir per test, no keys."""
+"""Test config — keep the database and index in a temp dir per test, no keys."""
 
 from __future__ import annotations
 
 import asyncio
+import os
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -10,20 +12,37 @@ import pytest
 from team_assistant.data import members, outbox
 from team_assistant.data.records import Member, Sender
 from team_assistant.graph import invoke
+from team_assistant.knowledge import index
 from team_assistant.nodes import agent_turn
 from team_assistant.telegram_gateway import on_message
 from tests.fake_model import FakeModel
 
 
+@pytest.fixture(scope="session")
+def built_index(tmp_path_factory):
+    """The handbook indexed once, with the real local model; every test gets its own copy."""
+    folder = tmp_path_factory.mktemp("index")
+    before = dict(os.environ)
+    os.environ.update(KNOWLEDGE_PATH=str(folder / "knowledge"), DATABASE_PATH=str(folder / "empty.db"))
+    try:
+        index.build()
+    finally:
+        os.environ.clear()
+        os.environ.update(before)
+    return folder / "knowledge"
+
+
 @pytest.fixture(autouse=True)
-def isolated_paths(tmp_path, monkeypatch):
-    """Point the database at a fresh temp dir for every test."""
+def isolated_paths(tmp_path, monkeypatch, built_index):
+    """Point the database and the index at a fresh temp dir for every test."""
+    shutil.copytree(built_index, tmp_path / "knowledge")
+    monkeypatch.setenv("KNOWLEDGE_PATH", str(tmp_path / "knowledge"))
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "team.db"))
 
 
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
-    """No key and no search service: the agent runs in offline mode unless a test sets up its own fake."""
+    """No key: the agent runs in offline mode unless a test sets up its own fake."""
     for name in ("LLM_API_KEY", "KNOWLEDGE_BACKEND_URL", "TELEGRAM_BOT_TOKEN"):
         monkeypatch.delenv(name, raising=False)
 

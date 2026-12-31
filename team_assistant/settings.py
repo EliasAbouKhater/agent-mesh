@@ -35,6 +35,11 @@ def knowledge_backend_url() -> str:
     return os.environ.get("KNOWLEDGE_BACKEND_URL", "").strip().rstrip("/")
 
 
+def knowledge_path() -> Path:
+    """Folder of the search index over the handbook and the approved solutions."""
+    return Path(os.environ.get("KNOWLEDGE_PATH", "").strip() or "./data/knowledge")
+
+
 def database_path() -> Path:
     """SQLite file with everything the app keeps."""
     return Path(os.environ.get("DATABASE_PATH", "").strip() or "./data/team.db")
