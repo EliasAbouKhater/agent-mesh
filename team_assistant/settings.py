@@ -30,11 +30,6 @@ def telegram_bot_token() -> str:
     return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
 
-def knowledge_backend_url() -> str:
-    """Address of the knowledge search service; empty means there is none."""
-    return os.environ.get("KNOWLEDGE_BACKEND_URL", "").strip().rstrip("/")
-
-
 def knowledge_path() -> Path:
     """Folder of the search index over the handbook and the approved solutions."""
     return Path(os.environ.get("KNOWLEDGE_PATH", "").strip() or "./data/knowledge")

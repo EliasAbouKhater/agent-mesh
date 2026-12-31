@@ -59,7 +59,7 @@ Broadcasts, escalations and the manager's decisions wait in an outbox. Each pers
 
 Everything is kept in one SQLite file, so the command line and the Telegram bot can run at the same time. Every record is checked when it is written and when it is read.
 
-A search that failed says it could not check. It never passes for "no match".
+The handbook searches run on an MCP server that the app starts itself (`team_assistant/tools/server.py`). A search that failed says it is down. It never passes for "no match", and nothing is submitted while it is down.
 
 ## Quick start
 
@@ -70,6 +70,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp config/example.env .env                  # then set LLM_API_KEY in .env
 
+python -m team_assistant.knowledge          # build the search index (first time: downloads a small model)
 python -m team_assistant.cli_demo --seed    # a manager and two members, alice and bob
 python -m team_assistant.cli_demo           # chat as the manager
 python -m team_assistant.cli_demo --as alice
@@ -89,14 +90,18 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 | `LLM_BASE_URL` | Any OpenAI-compatible endpoint | DeepSeek |
 | `LLM_MODEL` | Model name at that endpoint | DeepSeek's small model, named in `settings.py` |
 | `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
-| `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search says it could not check |
+| `KNOWLEDGE_PATH` | Folder of the search index | `./data/knowledge` |
 | `DATABASE_PATH` | SQLite file with everything the app keeps | `./data/team.db` |
 
 ## Limits today
 
 - The assistant sees only the recent part of a chat, plus its notes. A newcomer who is let in starts a new chat.
-- The repo has no knowledge base of its own yet, so an approved solution is recorded but can't be searched.
+- An approved solution becomes searchable when the index is built again.
 - Nobody is written to first: a message waits until its reader writes something.
+
+## Sample data
+
+The handbook in `handbook/` is Clef's, released under CC0: see [handbook/CREDITS.md](handbook/CREDITS.md). Its policies are sample data.
 
 ## Checks
 

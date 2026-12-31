@@ -9,7 +9,7 @@ from team_assistant.tools import MEMBER_TOOLS
 from tests.conftest import person
 
 DANA = {"handle": "dana", "display_name": "Dana", "reason": "new colleague"}
-MEMBER_NAMES = {tool.name for tool in MEMBER_TOOLS}
+MEMBER_NAMES = {tool.name for tool in MEMBER_TOOLS} | {"search_knowledge", "check_similar"}  # the last from the server
 
 
 def test_telegram_user_asks_is_approved_and_is_a_member(team, play, telegram):

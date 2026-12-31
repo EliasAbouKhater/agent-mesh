@@ -15,6 +15,8 @@ from team_assistant.graph import invoke
 from team_assistant.knowledge import index
 from team_assistant.nodes import agent_turn
 from team_assistant.telegram_gateway import on_message
+from team_assistant.tools import client
+from team_assistant.tools.server import mcp
 from tests.fake_model import FakeModel
 
 
@@ -41,9 +43,15 @@ def isolated_paths(tmp_path, monkeypatch, built_index):
 
 
 @pytest.fixture(autouse=True)
+def server_in_process(monkeypatch):
+    """The same MCP server over the same protocol, without a process per request. test_mcp.py starts real ones."""
+    monkeypatch.setattr(client, "server", lambda: mcp)
+
+
+@pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
     """No key: the agent runs in offline mode unless a test sets up its own fake."""
-    for name in ("LLM_API_KEY", "KNOWLEDGE_BACKEND_URL", "TELEGRAM_BOT_TOKEN"):
+    for name in ("LLM_API_KEY", "TELEGRAM_BOT_TOKEN"):
         monkeypatch.delenv(name, raising=False)
 
 

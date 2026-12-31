@@ -14,8 +14,8 @@ from pydantic import SecretStr
 from .. import chats, settings
 from ..data import notes
 from ..state import TeamState
-from ..tools import tools_for
-from ..tools.run import run_tool
+from ..tools import client, tools_for
+from ..tools.run import DOWN_MARK, run_tool
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PROMPTS = {"manager": "manager.md", "member": "member.md", "newcomer": "newcomer.md"}
@@ -26,6 +26,7 @@ LIMIT_REPLY = (
     "I stopped: this message reached the limit of tool calls. What was already done stays done; "
     "ask me for one thing at a time."
 )
+DOWN_NOTE = "Note: the knowledge search is down right now, so the knowledge base could not be checked."
 
 
 def _load_prompt(name: str) -> str:
@@ -71,11 +72,16 @@ def agent_turn(state: TeamState) -> dict:
     """One message: the model answers, using tools up to the limit, with the earlier chat before it."""
     system_content = _render_system(PROMPTS[state.role], state.handle, state.display_name)
 
-    if settings.llm_api_key():
-        llm = _build_llm().bind_tools(tools_for(state.role))
-    else:
+    if not settings.llm_api_key():
         # Offline / test fallback: no LLM call, just echo the message.
         return {"reply": f"[offline mode] Received from {state.handle or 'a newcomer'}: {state.incoming_text}"}
+
+    # A newcomer gets no search. For the others the server says at run time what it offers.
+    listed = [] if state.role == "newcomer" else client.list_tools()
+    found = None if listed is None else {t["function"]["name"] for t in listed}
+    if listed is None:
+        system_content += f"\n\n{DOWN_NOTE} Tell the user; nothing can be submitted until it is back."
+    llm = _build_llm().bind_tools([*tools_for(state.role), *(listed or [])])
 
     history = chats.recent(state.messages)
     forgotten = [RemoveMessage(id=str(m.id)) for m in state.messages[: len(state.messages) - len(history)]]
@@ -83,11 +89,16 @@ def agent_turn(state: TeamState) -> dict:
     turn: list = [HumanMessage(content=state.incoming_text)]
     made = 0
 
+    def finished(reply: str) -> dict:
+        """The reply, with a line from the app when the search could not run; the model may not say it."""
+        down = found is None or any(getattr(m, "artifact", None) == DOWN_MARK for m in turn)
+        return {"reply": f"{reply}\n\n{DOWN_NOTE}" if down else reply, "messages": [*forgotten, *turn]}
+
     while made <= MAX_TOOL_CALLS:
         response, broken = _readable(llm.invoke([*before, *turn]))
         turn.append(response)
         if not response.tool_calls:
-            return {"reply": response.content, "messages": [*forgotten, *turn]}
+            return finished(str(response.content))
         for call in response.tool_calls:  # every call gets an answer, also one that is not run
             made += 1
             if made > MAX_TOOL_CALLS:
@@ -95,7 +106,7 @@ def agent_turn(state: TeamState) -> dict:
             elif call["id"] in broken:
                 turn.append(ToolMessage(content=UNREADABLE, tool_call_id=call["id"]))
             else:
-                turn.append(run_tool(call, state.sender))
+                turn.append(run_tool(call, state.sender, found))
 
     turn.append(AIMessage(content=LIMIT_REPLY))
-    return {"reply": LIMIT_REPLY, "messages": [*forgotten, *turn]}
+    return finished(LIMIT_REPLY)

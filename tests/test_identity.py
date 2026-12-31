@@ -45,7 +45,8 @@ def test_the_model_sees_no_field_for_the_caller(play):
     about_others = {"inspect_member", "request_join"}  # a manager names a member, a newcomer proposes a handle
     for name, tools in (("boss", MANAGER_TOOLS), ("stranger", NEWCOMER_TOOLS)):
         schemas = play(name, "hi").schemas
-        assert set(schemas) == {t.name for t in tools}
+        server = {"search_knowledge", "check_similar"} if name == "boss" else set()
+        assert set(schemas) == {t.name for t in tools} | server
         for tool, fields in schemas.items():
             assert not {"caller", "author_handle", "from_handle"} & set(fields), tool
             assert "handle" not in fields or tool in about_others, tool
