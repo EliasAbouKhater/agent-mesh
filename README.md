@@ -52,6 +52,7 @@ Every person has their own saved chat on each channel, so it goes on after a res
 1. A member tells their assistant about a problem they solved: "The projector showed no picture, HDMI 2 on the remote fixed it."
 2. The assistant asks whether to share it, and looks for similar entries first.
 3. The solution waits for the manager under a fixed ID, such as `C1`. The manager approves or rejects that ID with a note. What is decided stays decided.
+4. An approved solution is searchable right away, a rejected one never. If adding it to the search index fails, the approval stands, the manager is told, and `python -m team_assistant.knowledge` adds it.
 
 ### Messages between people
 
@@ -96,7 +97,6 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 ## Limits today
 
 - The assistant sees only the recent part of a chat, plus its notes. A newcomer who is let in starts a new chat.
-- An approved solution becomes searchable when the index is built again.
 - Nobody is written to first: a message waits until its reader writes something.
 
 ## Sample data

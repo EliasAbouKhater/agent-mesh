@@ -20,7 +20,8 @@ from . import client, tools_for
 log = logging.getLogger("team_assistant.tools")
 
 
-DOWN_MARK = "search_down"  # on a tool message: the search could not run
+# A tool message can carry a note as its artifact: the app puts it below the reply, the model may not say it.
+DOWN_NOTE = "Note: the knowledge search is down right now, so the knowledge base could not be checked."
 
 
 def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMessage:
@@ -32,20 +33,24 @@ def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMess
     allowed = {tool.name: tool for tool in tools_for(member.role if member else "newcomer")}
     tool = allowed.get(call["name"])
     searching = tool is None and member is not None and (found is None or call["name"] in found)
-    down = False
+    note: str | None = None
     try:
         if searching:
             answer = client.call(call["name"], call["args"])
-            result, down = answer.model_dump_json(), answer.status == "unavailable"
+            result = answer.model_dump_json()
+            note = DOWN_NOTE if answer.status == "unavailable" else None
         elif tool is None:
             result = f"'{call['name']}' is not allowed for this person. Nothing was done."
         else:
             caller = Caller(sender=sender, handle=member.handle if member else "")
             arguments: dict[str, object] = {**call["args"], "caller": caller}
-            result = str(tool.invoke(arguments))
+            # Invoked as a tool call, so a tool's note comes back with its result.
+            ran = tool.invoke({"type": "tool_call", "name": tool.name, "args": arguments, "id": str(call["id"])})
+            result, note = str(ran.content), ran.artifact
     except Refused as reason:
-        result, down = f"Refused, nothing was changed: {reason}.", isinstance(reason, client.SearchDown)
+        result = f"Refused, nothing was changed: {reason}."
+        note = DOWN_NOTE if isinstance(reason, client.SearchDown) else None
     except Exception as error:
         log.exception("tool %s failed", call["name"])
         result = f"Tool error, it did not work: {error}"
-    return ToolMessage(content=result, tool_call_id=call["id"], artifact=DOWN_MARK if down else None)
+    return ToolMessage(content=result, tool_call_id=call["id"], artifact=note)

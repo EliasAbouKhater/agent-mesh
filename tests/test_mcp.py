@@ -56,7 +56,7 @@ def test_with_the_server_stopped_the_assistant_says_so_and_submits_nothing(team,
     assert model.results[2].startswith("Refused") and "down" in model.results[2]
     assert contributions.everything() == []
     assert "search is down" in str(model.seen[0][0].content)
-    assert "search is down" in model.reply
+    assert model.reply.count("search is down") == 1  # said once, however many calls it stopped
 
 
 def test_without_an_index_nothing_is_submitted_and_the_reply_says_why(team, play, tmp_path, monkeypatch):

@@ -15,7 +15,7 @@ from .. import chats, settings
 from ..data import notes
 from ..state import TeamState
 from ..tools import client, tools_for
-from ..tools.run import DOWN_MARK, run_tool
+from ..tools.run import DOWN_NOTE, run_tool
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PROMPTS = {"manager": "manager.md", "member": "member.md", "newcomer": "newcomer.md"}
@@ -26,7 +26,6 @@ LIMIT_REPLY = (
     "I stopped: this message reached the limit of tool calls. What was already done stays done; "
     "ask me for one thing at a time."
 )
-DOWN_NOTE = "Note: the knowledge search is down right now, so the knowledge base could not be checked."
 
 
 def _load_prompt(name: str) -> str:
@@ -90,9 +89,10 @@ def agent_turn(state: TeamState) -> dict:
     made = 0
 
     def finished(reply: str) -> dict:
-        """The reply, with a line from the app when the search could not run; the model may not say it."""
-        down = found is None or any(getattr(m, "artifact", None) == DOWN_MARK for m in turn)
-        return {"reply": f"{reply}\n\n{DOWN_NOTE}" if down else reply, "messages": [*forgotten, *turn]}
+        """The reply, with the app's own notes below it: what the person must know, whatever the model says."""
+        noted = [DOWN_NOTE] if found is None else []
+        noted += [m.artifact for m in turn if isinstance(m, ToolMessage) and m.artifact]
+        return {"reply": "\n\n".join([reply, *dict.fromkeys(noted)]), "messages": [*forgotten, *turn]}
 
     while made <= MAX_TOOL_CALLS:
         response, broken = _readable(llm.invoke([*before, *turn]))

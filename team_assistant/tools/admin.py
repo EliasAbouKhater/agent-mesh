@@ -3,13 +3,32 @@ read escalations and a member's notes."""
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
 from ..data import contributions, escalations, joins, members, notes, outbox
+from ..data.records import Contribution
 from ..state import Caller
 from ..text import one_line
+
+log = logging.getLogger("team_assistant.admin")
+
+NOT_INDEXED = "is approved but not searchable yet. Run `python -m team_assistant.knowledge` to add it."
+
+
+def _make_searchable(approved: Contribution) -> bool:
+    """Add it to the search index; the decision stands whether this works or not."""
+    try:
+        from ..knowledge import index  # loaded only when needed, it brings the embedding model
+
+        index.add_solution(approved)
+    except Exception:
+        log.exception("could not index %s", approved.id)
+        return False
+    return True
+
 
 # ---- Join requests ----------------------------------------------------------
 
@@ -58,11 +77,15 @@ def list_pending_contributions() -> str:
     return "\n".join(lines)
 
 
-@tool
-def approve_contribution(contribution_id: str, note: str = "") -> str:
+@tool(response_format="content_and_artifact")
+def approve_contribution(contribution_id: str, note: str = "") -> tuple[str, str | None]:
     """Approve a contribution by the ID from `list_pending_contributions`, such as 'C2'. `note` is feedback."""
     c = contributions.decide(contribution_id, approve=True, note=note)
-    return f"Approved {c.id}: '{one_line(c.title)}' by {c.author_handle}."
+    result = f"Approved {c.id}: '{one_line(c.title)}' by {c.author_handle}."
+    if _make_searchable(c):
+        return result, None
+    warning = f"Note: {c.id} {NOT_INDEXED}"
+    return f"{result} {warning}", warning  # the second value goes below the reply, whatever the model says
 
 
 @tool
