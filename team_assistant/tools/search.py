@@ -1,37 +1,53 @@
-"""Knowledge-base tools — ask the knowledge search service.
+"""Knowledge-base tools: ask the knowledge search service.
 
-`search_knowledge` is what members call when they want to look up past
-solutions. `check_similar` is the dedup helper used by the contribution flow
-before submitting a new entry to the manager.
-
-If `KNOWLEDGE_BACKEND_URL` is unset, both tools return an empty result set
-rather than erroring — keeps the demo runnable offline.
+`search_knowledge` looks something up, `check_similar` looks for duplicates before a solution is submitted.
+A search ends in one of three ways, and the model is told which: found, nothing there, or could not check.
 """
 
 from __future__ import annotations
+
+import logging
 
 import httpx
 from langchain_core.tools import tool
 
 from .. import settings
 
-DEFAULT_TIMEOUT = 10.0
+TIMEOUT_SECONDS = 10.0
+COULD_NOT_CHECK = "Could not check the knowledge base: {why}. Tell the user; this does not say whether an entry exists."
+
+log = logging.getLogger("team_assistant.search")
 
 
-def _post_search(query: str, top_k: int) -> list[dict]:
+class SearchUnavailable(Exception):
+    """The search did not run, so nothing is known about the answer. The text says why."""
+
+
+def _search(query: str, top_k: int) -> list[dict]:
+    """The entries the service found; an empty list means it looked and found nothing."""
     url = settings.knowledge_backend_url()
     if not url:
-        return []
+        raise SearchUnavailable("no search service is set up")
     try:
-        r = httpx.post(
-            f"{url}/search",
-            json={"query": query, "top_k": top_k},
-            timeout=DEFAULT_TIMEOUT,
-        )
-        r.raise_for_status()
-        return r.json().get("results", [])
-    except (httpx.HTTPError, ValueError):
-        return []
+        response = httpx.post(f"{url}/search", json={"query": query, "top_k": top_k}, timeout=TIMEOUT_SECONDS)
+        response.raise_for_status()
+        answer = response.json()
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
+        log.warning("knowledge search failed: %s", error)
+        raise SearchUnavailable("the search service did not answer properly") from error
+    hits = answer.get("results") if isinstance(answer, dict) else None
+    if not isinstance(hits, list) or not all(isinstance(hit, dict) for hit in hits):
+        raise SearchUnavailable("the search service sent an answer in an unknown form")
+    return hits
+
+
+def _describe(number: int, hit: dict) -> str:
+    """One entry as text for the model."""
+    lines = [f"{number}. **{hit.get('title') or '(untitled)'}** (id: {hit.get('id', '?')})"]
+    for name in ("problem", "solution"):
+        if hit.get(name):
+            lines.append(f"   {name.title()}: {str(hit[name])[:200]}")
+    return "\n".join(lines)
 
 
 @tool
@@ -39,44 +55,31 @@ def search_knowledge(query: str, top_k: int = 5) -> str:
     """Search the shared knowledge base for solutions similar to `query`.
 
     Use this when a user describes a problem and you want to check whether
-    someone has already solved it. Returns the top-k matches as a plain-text
-    summary or a note that nothing was found.
+    someone has already solved it. Returns the best matches, says that nothing
+    was found, or says that it could not check.
     """
-    hits = _post_search(query, top_k)
+    try:
+        hits = _search(query, top_k)
+    except SearchUnavailable as error:
+        return COULD_NOT_CHECK.format(why=error)
     if not hits:
         return "No matches found in the shared knowledge base."
-    lines = [f"Top {len(hits)} match(es) for: {query}", ""]
-    for i, h in enumerate(hits, 1):
-        title = h.get("title") or "(untitled)"
-        problem = h.get("problem", "")[:200]
-        solution = h.get("solution", "")[:200]
-        lines.append(f"{i}. **{title}**")
-        if problem:
-            lines.append(f"   Problem: {problem}")
-        if solution:
-            lines.append(f"   Solution: {solution}")
-        lines.append("")
-    return "\n".join(lines)
+    return "\n".join([f"{len(hits)} match(es) for: {query}", *(_describe(n, h) for n, h in enumerate(hits, 1))])
 
 
 @tool
 def check_similar(title: str, problem: str, top_k: int = 3) -> str:
-    """Check whether a proposed contribution overlaps with existing entries.
+    """Check whether a solution overlaps with existing entries.
 
-    Call this BEFORE submitting a new solution to the manager. Combines title
-    and problem into a search query. If similar entries exist, consider whether
-    the user's solution should update one of them instead of adding a duplicate.
+    Call this BEFORE submitting a new solution to the manager. If similar
+    entries exist, consider whether the user's solution should update one of
+    them instead of adding a duplicate. It can also say that it could not check.
     """
-    query = f"{title}. {problem}"
-    hits = _post_search(query, top_k)
+    try:
+        hits = _search(f"{title}. {problem}", top_k)
+    except SearchUnavailable as error:
+        return COULD_NOT_CHECK.format(why=error)
     if not hits:
-        return "No similar entries found — safe to submit as a new contribution."
-    lines = [f"Found {len(hits)} potentially-similar entry/entries:", ""]
-    for i, h in enumerate(hits, 1):
-        title_h = h.get("title") or "(untitled)"
-        lines.append(f"{i}. **{title_h}** (id: {h.get('id', '?')})")
-        if h.get("problem"):
-            lines.append(f"   {h['problem'][:200]}")
-        lines.append("")
-    lines.append("If any of these overlap significantly, tell the user before submitting.")
-    return "\n".join(lines)
+        return "No similar entries found: safe to submit as a new contribution."
+    found = [f"{len(hits)} similar entry/entries:", *(_describe(n, h) for n, h in enumerate(hits, 1))]
+    return "\n".join([*found, "If any of these overlap significantly, tell the user before submitting."])

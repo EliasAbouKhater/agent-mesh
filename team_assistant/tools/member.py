@@ -6,7 +6,7 @@ from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
-from ..data import contributions, joins
+from ..data import contributions, escalations, joins
 from ..state import Caller
 
 
@@ -20,14 +20,14 @@ def request_join(
     `display_name` is what teammates see. `reason` is a short note for the manager.
     """
     request = joins.ask(caller.sender, handle, display_name, reason)
-    return f"Join request {request.id} for '{request.handle}' is waiting for the manager."
+    return f"Join request {request.id} for '{request.handle}' is waiting. The decision comes with a later reply."
 
 
 @tool
 def escalate(message: str, caller: Annotated[Caller, InjectedToolArg]) -> str:
     """Send a message to the manager. Use for questions/issues out of your scope."""
-    contributions.submit(caller.handle, f"[escalation] from {caller.handle}", message, "", ["escalation"])
-    return "Queued for the manager."
+    escalation = escalations.send(caller.handle, message)
+    return f"Escalation {escalation.id} is on its way: the manager gets it with their next reply from their assistant."
 
 
 @tool
@@ -47,4 +47,4 @@ def log_solution(
     The entry waits until the manager approves or rejects it.
     """
     contribution = contributions.submit(caller.handle, title, problem, solution, tags or [])
-    return f"Contribution {contribution.id} is waiting for the manager."
+    return f"Contribution {contribution.id} is waiting for the manager. The decision comes with a later reply."

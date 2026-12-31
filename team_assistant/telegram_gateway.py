@@ -18,10 +18,15 @@ from telegram import Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 from . import settings
+from .data import outbox
 from .data.records import Sender
 from .graph import invoke
+from .state import Reply
 
 log = logging.getLogger("team_assistant.telegram")
+
+
+MAX_CHARS = 4096  # Telegram refuses a longer message
 
 
 async def on_message(update: Update, _ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -33,8 +38,11 @@ async def on_message(update: Update, _ctx: ContextTypes.DEFAULT_TYPE) -> None:
         reply = invoke(sender, text)
     except Exception:
         log.exception("graph.invoke failed")
-        reply = "Sorry — I hit an error handling that. Try again or rephrase."
-    await update.message.reply_text(reply or "(no reply)")
+        reply = Reply(text="Sorry — I hit an error handling that. Try again or rephrase.")
+    text = reply.text or "(no reply)"
+    for start in range(0, len(text), MAX_CHARS):
+        await update.message.reply_text(text[start:start + MAX_CHARS])
+    outbox.mark_delivered(reply.notice_ids)
 
 
 def main() -> int:

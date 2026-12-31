@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from team_assistant.data import contributions, memory
+from team_assistant.data import contributions, escalations, memory
 from team_assistant.nodes import agent_turn
 from team_assistant.tools import MANAGER_TOOLS, NEWCOMER_TOOLS
 
@@ -37,7 +37,7 @@ def test_submitting_as_someone_else_is_yours(play):
 
 def test_escalating_as_someone_else_is_yours(play):
     model = play("alice", [("escalate", {**OTHER, "message": "help"})], "done")
-    assert [c.author_handle for c in contributions.everything()] == ["alice"]
+    assert [e.from_handle for e in escalations.everything()] == ["alice"]
     assert "bob" not in model.results[0]
 
 

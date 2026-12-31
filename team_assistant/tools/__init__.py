@@ -8,6 +8,7 @@ from .admin import (
     approve_join,
     broadcast,
     inspect_member,
+    list_escalations,
     list_pending_contributions,
     list_pending_joins,
     reject_contribution,
@@ -34,6 +35,7 @@ MANAGER_TOOLS = [
     list_pending_contributions,
     approve_contribution,
     reject_contribution,
+    list_escalations,
     broadcast,
     inspect_member,
 ]

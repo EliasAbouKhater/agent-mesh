@@ -16,6 +16,7 @@ class FakeModel:
     def __init__(self, *script):
         self.script = list(script)
         self.reply = ""  # what the person got back
+        self.parts: list[str] = []  # the same, message by message, on Telegram
         self.schemas: dict[str, dict] = {}  # what the model is told about each tool: name -> its fields
         self.results: list[str] = []  # what the tool calls returned, in order
 

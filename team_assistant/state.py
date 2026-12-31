@@ -23,6 +23,13 @@ class Caller(BaseModel):
     handle: str = ""  # empty for a newcomer
 
 
+class Reply(BaseModel):
+    """What goes back to the sender. After sending it, the channel marks its messages as delivered."""
+
+    text: str
+    notice_ids: list[str] = Field(default_factory=list)
+
+
 class TeamState(BaseModel):
     """What the nodes share while one message is answered."""
 

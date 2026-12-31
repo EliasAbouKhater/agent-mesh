@@ -22,7 +22,7 @@ def llm_base_url() -> str:
 
 def llm_model() -> str:
     """Name of the chat model at that endpoint."""
-    return os.environ.get("LLM_MODEL", "").strip() or "deepseek-chat"
+    return os.environ.get("LLM_MODEL", "").strip() or "deepseek-flash"
 
 
 def telegram_bot_token() -> str:
@@ -36,7 +36,7 @@ def knowledge_backend_url() -> str:
 
 
 def store_path() -> Path:
-    """JSON file with members, join requests and contributions."""
+    """JSON file with members, requests, contributions, escalations and waiting messages."""
     return Path(os.environ.get("STORE_PATH", "").strip() or "./data/team.json")
 
 

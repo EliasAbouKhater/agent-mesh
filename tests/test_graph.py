@@ -14,5 +14,5 @@ def test_router_sets_the_role(team, name, role):
 
 
 def test_offline_mode_answers_without_a_key(team):
-    assert "offline mode" in invoke(person("alice"), "hi")
-    assert "offline mode" in invoke(person("stranger"), "hi")
+    assert "offline mode" in invoke(person("alice"), "hi").text
+    assert "offline mode" in invoke(person("stranger"), "hi").text

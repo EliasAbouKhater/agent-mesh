@@ -13,7 +13,7 @@ import sys
 
 from dotenv import load_dotenv
 
-from .data import members
+from .data import members, outbox
 from .data.records import Member, Role, Sender
 from .data.store_file import Refused
 from .graph import invoke
@@ -34,6 +34,13 @@ def seed_team() -> None:
             print(f"Skipped {handle}: {reason}.")
 
 
+def answer(sender: Sender, text: str) -> None:
+    """Answer one message on the screen."""
+    reply = invoke(sender, text)
+    print(reply.text, flush=True)
+    outbox.mark_delivered(reply.notice_ids)
+
+
 def main() -> int:
     load_dotenv()
     p = argparse.ArgumentParser()
@@ -49,7 +56,7 @@ def main() -> int:
     sender = Sender(channel="cli", sender_id=args.handle)
 
     if args.once:
-        print(invoke(sender, args.once))
+        answer(sender, args.once)
         return 0
 
     print(f"AI Team Assistant (as {args.handle}) — ctrl-D to quit")
@@ -62,8 +69,9 @@ def main() -> int:
                 return 0
             if not line:
                 continue
-            reply = invoke(sender, line)
-            print(f"\n{reply}\n")
+            print()
+            answer(sender, line)
+            print()
     except KeyboardInterrupt:
         print()
         return 0

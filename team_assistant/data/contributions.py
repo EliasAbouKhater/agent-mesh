@@ -1,7 +1,8 @@
-"""Solutions members want to share: submitted once, decided once by the manager."""
+"""Solutions members want to share: submitted once, decided once by the manager, whose answer goes to the author."""
 
 from __future__ import annotations
 
+from . import members, outbox
 from .records import Contribution
 from .store_file import change, new_id, read, undecided
 
@@ -33,4 +34,7 @@ def decide(contribution_id: str, approve: bool, note: str = "") -> Contribution:
     with change() as data:
         row = undecided(data["contributions"], contribution_id)
         row.update(status="approved" if approve else "rejected", manager_note=note)
-    return Contribution(**row)
+        contribution = Contribution(**row)
+        answer = f"Your contribution {contribution.id} '{contribution.title}' was {contribution.status}."
+        outbox.put(data, members.sender_in(data, contribution.author_handle), f"{answer} Note: {note or 'none'}")
+    return contribution

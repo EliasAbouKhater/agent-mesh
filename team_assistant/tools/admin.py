@@ -1,10 +1,14 @@
-"""Manager-only tools: decide on join requests and contributions, message everyone, read a member's notes."""
+"""Manager-only tools: decide on join requests and contributions, message everyone,
+read escalations and a member's notes."""
 
 from __future__ import annotations
 
-from langchain_core.tools import tool
+from typing import Annotated
 
-from ..data import contributions, joins, members, memory
+from langchain_core.tools import InjectedToolArg, tool
+
+from ..data import contributions, escalations, joins, members, memory, outbox
+from ..state import Caller
 
 
 def _one_line(text: str) -> str:
@@ -77,14 +81,19 @@ def reject_contribution(contribution_id: str, note: str) -> str:
 
 
 @tool
-def broadcast(message: str) -> str:
-    """Send a message to every member. In the demo this just logs; in production
-    this would push to each member's Telegram."""
-    team = [m for m in members.everyone() if m.role == "member"]
-    if not team:
-        return "No members to broadcast to."
-    # Real deployment would enqueue a Telegram send per member here.
-    return f"Broadcast queued for {len(team)} member(s): {message[:120]}"
+def list_escalations() -> str:
+    """Show everything members passed on to the manager, oldest first."""
+    sent = escalations.everything()
+    if not sent:
+        return "No escalations."
+    return "\n".join(f"- {e.id} from {e.from_handle}, {e.sent_at:%Y-%m-%d}: {_one_line(e.message)}" for e in sent)
+
+
+@tool
+def broadcast(message: str, caller: Annotated[Caller, InjectedToolArg]) -> str:
+    """Send a message to everyone else in the team. Each person gets it with the next reply they receive."""
+    count = outbox.send_to_team(caller.handle, message)
+    return f"On its way to {count} person(s), each gets it with their next reply."
 
 
 @tool

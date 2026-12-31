@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
+from .data import outbox
 from .data.records import Sender
 from .nodes.agent_turn import agent_turn
 from .nodes.router import router
-from .state import TeamState
+from .state import Reply, TeamState
 
 
 def build_graph():
@@ -29,6 +30,10 @@ def build_graph():
 GRAPH = build_graph()
 
 
-def invoke(sender: Sender, text: str) -> str:
-    """Send one message, get the reply."""
-    return GRAPH.invoke(TeamState(sender=sender, incoming_text=text)).get("reply", "")
+def invoke(sender: Sender, text: str) -> Reply:
+    """Send one message, get the reply, with the messages from others that wait for this person below it."""
+    answer = GRAPH.invoke(TeamState(sender=sender, incoming_text=text)).get("reply", "")
+    notices = outbox.waiting(sender)
+    if notices:
+        answer = "\n\n".join([answer, "Messages for you:", *(notice.text for notice in notices)])
+    return Reply(text=answer, notice_ids=[notice.id for notice in notices])

@@ -13,7 +13,7 @@
 An ordinary office team needs something between a group chat and a ticket system. Here every person talks to their own assistant:
 
 - **A member's assistant** searches the shared knowledge base, keeps notes about its person, submits solved problems for the team and passes questions on to the manager.
-- **The manager's assistant** also lists what is waiting, approves or rejects it, sends a message to everyone and can read a member's notes.
+- **The manager's assistant** also lists what is waiting, approves or rejects it, sends a message to everyone else and can read a member's notes.
 - **A newcomer** can only ask to join. The manager decides.
 
 ## How a message travels
@@ -28,7 +28,7 @@ command line or Telegram
      agent turn          prompt and tools for that role, then a loop of
           │              model and tool calls, with a limit
           ▼
-        reply
+        reply            with the messages from others that wait for this person
 ```
 
 The role decides which tools the model is offered, and is looked up again when a tool runs. Who is asking is filled in by code (`team_assistant/tools/run.py`): the model has no field for it, so it can't act as somebody else.
@@ -37,7 +37,7 @@ The role decides which tools the model is offered, and is looked up again when a
 |---|---|
 | Newcomer | `request_join` |
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
-| Manager | all member tools, plus the lists and decisions for join requests and contributions, `broadcast` and `inspect_member` |
+| Manager | all member tools, plus the lists and decisions for join requests and contributions, `list_escalations`, `broadcast` and `inspect_member` |
 
 ### Joining
 
@@ -50,6 +50,12 @@ The role decides which tools the model is offered, and is looked up again when a
 1. A member tells their assistant about a problem they solved: "The projector showed no picture, HDMI 2 on the remote fixed it."
 2. The assistant asks whether to share it, and looks for similar entries first.
 3. The solution waits for the manager under a fixed ID, such as `C1`. The manager approves or rejects that ID with a note. What is decided stays decided.
+
+### Messages between people
+
+Broadcasts, escalations and the manager's decisions wait in an outbox. Each person gets theirs below the next reply they receive, and a message counts as delivered only after it was sent.
+
+A search that failed says it could not check. It never passes for "no match".
 
 ## Quick start
 
@@ -76,18 +82,19 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 | Setting | Purpose | Default |
 |---|---|---|
 | `LLM_API_KEY` | Key of your model provider | none: offline mode |
-| `LLM_BASE_URL` | Any OpenAI-compatible endpoint | `https://api.deepseek.com/v1` |
-| `LLM_MODEL` | Model name | `deepseek-chat` |
+| `LLM_BASE_URL` | Any OpenAI-compatible endpoint | DeepSeek |
+| `LLM_MODEL` | Model name at that endpoint | DeepSeek's small model, named in `settings.py` |
 | `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
-| `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search finds nothing |
-| `STORE_PATH` | JSON file with members, requests and contributions | `./data/team.json` |
+| `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search says it could not check |
+| `STORE_PATH` | JSON file with members, requests, contributions, escalations and waiting messages | `./data/team.json` |
 | `MEMORY_ROOT` | Folder with one notes file per person | `./data/memory` |
 
 ## Limits today
 
 - The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once. The manager works on the command line: to let a Telegram user in, stop the bot, approve the request there and start the bot again.
 - Every message starts a new chat: the assistant remembers its notes, not what was said before.
-- The repo has no knowledge base of its own yet.
+- The repo has no knowledge base of its own yet, so an approved solution is recorded but can't be searched.
+- Nobody is written to first: a message waits until its reader writes something.
 
 ## Checks
 

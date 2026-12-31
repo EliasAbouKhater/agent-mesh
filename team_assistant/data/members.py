@@ -35,3 +35,8 @@ def add_to(data: dict, member: Member) -> None:
         if Sender(**row["sender"]) == member.sender:
             raise Refused("this person is already a member")
     data["members"].append(member.model_dump(mode="json"))
+
+
+def sender_in(data: dict, handle: str) -> Sender:
+    """Where a member writes from, inside a change that is already open."""
+    return next(Sender(**row["sender"]) for row in data["members"] if row["handle"] == handle)

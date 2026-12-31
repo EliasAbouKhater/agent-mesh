@@ -64,3 +64,22 @@ class Contribution(BaseModel):
     submitted_at: datetime = Field(default_factory=now)
     status: Status = "pending"
     manager_note: str = ""
+
+
+class Escalation(BaseModel):
+    """Something a member passed on to the manager."""
+
+    id: str  # E1, E2, ...
+    from_handle: Handle
+    message: str
+    sent_at: datetime = Field(default_factory=now)
+
+
+class Notice(BaseModel):
+    """A message that waits for its reader."""
+
+    id: str  # N1, N2, ...
+    to: Sender
+    text: str
+    created_at: datetime = Field(default_factory=now)
+    delivered: bool = False

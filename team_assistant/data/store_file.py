@@ -25,7 +25,7 @@ def read() -> dict:
     """Everything in the store, as it is now."""
     path = settings.store_path()
     if not path.exists():
-        return {"members": [], "join_requests": [], "contributions": []}
+        return {name: [] for name in ("members", "join_requests", "contributions", "escalations", "outbox")}
     return json.loads(path.read_text(encoding="utf-8"))
 
 

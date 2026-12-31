@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from team_assistant.data import members
+from team_assistant.data import members, outbox
 from team_assistant.data.records import Member, Sender
 from team_assistant.graph import invoke
 from team_assistant.nodes import agent_turn
@@ -60,7 +60,9 @@ def play(script_model):
 
     def run(name: str, *script) -> FakeModel:
         model = script_model(*script)
-        model.reply = invoke(person(name), "hello")
+        reply = invoke(person(name), "hello")
+        outbox.mark_delivered(reply.notice_ids)
+        model.reply = reply.text
         assert model.script == [], "the script was not played to its end"
         return model
 
@@ -71,18 +73,20 @@ def play(script_model):
 def telegram(script_model):
     """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
 
-    def run(user_id: int, *script) -> FakeModel:
+    def run(user_id: int, *script, offline: bool = False) -> FakeModel:
         model = script_model(*script)
         sent: list[str] = []
 
         async def reply_text(text: str) -> None:
+            if offline:
+                raise ConnectionError("Telegram is not there")
             sent.append(text)
 
         update = SimpleNamespace(
             message=SimpleNamespace(text="hello", reply_text=reply_text), effective_user=SimpleNamespace(id=user_id)
         )
         asyncio.run(on_message(update, None))
-        model.reply = "\n".join(sent)
+        model.parts, model.reply = sent, "".join(sent)
         return model
 
     return run

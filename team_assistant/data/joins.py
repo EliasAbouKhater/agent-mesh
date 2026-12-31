@@ -1,10 +1,10 @@
-"""Requests to join: made by a newcomer, decided once by the manager."""
+"""Requests to join: made by a newcomer, decided once by the manager, whose answer goes to the sender."""
 
 from __future__ import annotations
 
 import re
 
-from . import members
+from . import members, outbox
 from .records import HANDLE_PATTERN, JoinRequest, Member, Sender
 from .store_file import Refused, change, new_id, read, undecided
 
@@ -44,4 +44,8 @@ def decide(request_id: str, approve: bool, note: str = "") -> JoinRequest:
             members.add_to(data, Member(
                 handle=request.handle, role="member", display_name=request.display_name, sender=request.sender
             ))
+            answer = f"was approved. You are now a member, as {request.handle}."
+        else:
+            answer = f"was rejected. Reason: {note or 'none given'}"
+        outbox.put(data, request.sender, f"Your request {request.id} to join {answer}")
     return request
