@@ -36,6 +36,19 @@ def saver() -> Iterator[SqliteSaver]:
         yield SqliteSaver(connection, serde=JsonPlusSerializer(allowed_msgpack_modules=[Sender]))
 
 
+def drop_older(checkpointer: SqliteSaver, config: RunnableConfig) -> None:
+    """Delete all but the newest saved copy of a chat: the checkpointer keeps one per turn, and what the chat
+    has since forgotten would stay in the older ones."""
+    thread_id = config["configurable"]["thread_id"]
+    with checkpointer.cursor() as cursor:
+        for table in ("checkpoints", "writes"):
+            cursor.execute(
+                f"DELETE FROM {table} WHERE thread_id = ? AND checkpoint_id < "
+                "(SELECT MAX(checkpoint_id) FROM checkpoints WHERE thread_id = ?)",
+                (thread_id, thread_id),
+            )
+
+
 def recent(history: Sequence[BaseMessage]) -> list[BaseMessage]:
     """The newest messages within the limit, starting where a turn starts, so no tool call is cut in half."""
     newest = list(history[-MAX_HISTORY_MESSAGES:])

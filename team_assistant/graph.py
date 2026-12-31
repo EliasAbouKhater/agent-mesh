@@ -38,7 +38,9 @@ def run_turn(sender: Sender, text: str) -> dict:
     with chats.saver() as checkpointer:
         graph = WORKFLOW.compile(checkpointer=checkpointer)
         config = chats.thread(sender, member.handle if member else "")
-        return graph.invoke(TeamState(sender=sender, incoming_text=text), config, durability="exit")
+        state = graph.invoke(TeamState(sender=sender, incoming_text=text), config, durability="exit")
+        chats.drop_older(checkpointer, config)
+        return state
 
 
 def invoke(sender: Sender, text: str) -> Reply:
