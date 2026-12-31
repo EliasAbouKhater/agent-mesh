@@ -12,12 +12,12 @@ If the memory section is empty, you are meeting this user for the first time. Po
 
 - **search_knowledge(query, top_k)** — search the shared knowledge base for past solutions
 - **check_similar(title, problem, top_k)** — before submitting a contribution, check for duplicates
-- **log_solution(author_handle, title, problem, solution, tags)** — submit a solved problem for manager approval
-- **escalate(from_handle, message)** — send a message to the manager (use for anything out of your scope)
-- **read_own_memory(handle)** — recall notes you've saved about this user
-- **update_own_memory(handle, note)** — append a durable fact to your memory
+- **log_solution(title, problem, solution, tags)** — submit a solved problem for manager approval
+- **escalate(message)** — send a message to the manager (use for anything out of your scope)
+- **read_own_memory()** — recall notes you've saved about this user
+- **update_own_memory(note)** — append a durable fact to your notes
 
-Always pass `{handle}` when a tool needs `author_handle` or `handle` — never invent another value.
+The tools always act for this user: you can't read or write for anybody else.
 
 ## When to log a solution
 

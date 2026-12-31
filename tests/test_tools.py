@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from team_assistant import store
-from team_assistant.state import Membership
+from team_assistant.state import Caller, Membership
 from team_assistant.tools.admin import (
     approve_contribution,
     approve_join,
@@ -56,7 +56,7 @@ class TestJoinFlow:
 class TestContributionFlow:
     def test_log_then_approve(self):
         log_solution.invoke({
-            "author_handle": "alice", "title": "projector shows no picture",
+            "caller": Caller(handle="alice"), "title": "projector shows no picture",
             "problem": "the meeting room screen stays black", "solution": "pick HDMI 2 on the remote", "tags": ["meeting-room"]
         })
         pending = list_pending_contributions.invoke({})

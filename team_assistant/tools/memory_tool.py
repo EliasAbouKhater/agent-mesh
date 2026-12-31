@@ -1,35 +1,33 @@
-"""Self-managed memory tools — an agent can read and extend its own notes.
+"""An assistant's own notes about the person it works for: read them, add to them.
 
-The `handle` argument is bound at graph-invocation time by wrapping these
-tools in a per-agent partial. In the raw LangChain form the LLM must pass it
-explicitly; the graph passes the current agent's handle from state.
+Whose notes is never the model's choice: `caller` is filled in by code (see `run.py`).
 """
 
 from __future__ import annotations
 
-from langchain_core.tools import tool
+from typing import Annotated
+
+from langchain_core.tools import InjectedToolArg, tool
 
 from .. import memory
+from ..state import Caller
 
 
 @tool
-def read_own_memory(handle: str) -> str:
-    """Return the agent's persistent notes about the user and their work.
+def read_own_memory(caller: Annotated[Caller, InjectedToolArg]) -> str:
+    """Return your saved notes about the user and their work.
 
-    Pass your own `handle` (e.g. 'alice'). Use this at the start of a
-    turn if you need to recall past context that isn't in the current thread.
+    Use this when you need something from earlier that isn't in the current chat.
     """
-    content = memory.read(handle)
-    return content or "(empty — no notes yet)"
+    return memory.read(caller.handle) or "(empty — no notes yet)"
 
 
 @tool
-def update_own_memory(handle: str, note: str) -> str:
-    """Append a durable fact to the agent's memory file.
+def update_own_memory(note: str, caller: Annotated[Caller, InjectedToolArg]) -> str:
+    """Add a lasting fact to your notes about the user.
 
-    Only save non-trivial facts: user preferences, projects they work on,
-    recurring questions, location. Do NOT save conversational fluff or
-    ephemeral state.
+    Only save facts that stay useful: preferences, projects they work on,
+    recurring questions, location. Do NOT save small talk or things that pass.
     """
-    memory.append(handle, note)
-    return f"Saved note to {handle}'s memory."
+    memory.append(caller.handle, note)
+    return "Saved to your notes about this user."

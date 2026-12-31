@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from langchain_core.tools import tool
+from typing import Annotated
+
+from langchain_core.tools import InjectedToolArg, tool
 
 from .. import store
-from ..state import ContributionCandidate, JoinRequest
+from ..state import Caller, ContributionCandidate, JoinRequest
 
 
 @tool
@@ -27,28 +29,28 @@ def request_join(handle: str, display_name: str, reason: str = "") -> str:
 
 
 @tool
-def escalate(from_handle: str, message: str) -> str:
+def escalate(message: str, caller: Annotated[Caller, InjectedToolArg]) -> str:
     """Send a message to the manager. Use for questions/issues out of your scope."""
     # In a full deployment this would push to the manager's Telegram / inbox.
     # For the demo we just persist it as a special contribution-like record.
     store.add_contribution(
         ContributionCandidate(
-            author_handle=from_handle,
-            title=f"[escalation] from {from_handle}",
+            author_handle=caller.handle,
+            title=f"[escalation] from {caller.handle}",
             problem=message,
             solution="",
             tags=["escalation"],
         )
     )
-    return f"Escalation from {from_handle} queued for the manager."
+    return "Queued for the manager."
 
 
 @tool
 def log_solution(
-    author_handle: str,
     title: str,
     problem: str,
     solution: str,
+    caller: Annotated[Caller, InjectedToolArg],
     tags: list[str] | None = None,
 ) -> str:
     """Submit a solved-problem entry for potential inclusion in the shared knowledge base.
@@ -62,7 +64,7 @@ def log_solution(
     """
     idx = store.add_contribution(
         ContributionCandidate(
-            author_handle=author_handle,
+            author_handle=caller.handle,
             title=title,
             problem=problem,
             solution=solution,
@@ -70,6 +72,6 @@ def log_solution(
         )
     )
     return (
-        f"Contribution #{idx} submitted by {author_handle}. "
+        f"Contribution #{idx} submitted. "
         "The manager will review it — you'll be notified of the decision."
     )

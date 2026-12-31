@@ -16,6 +16,12 @@ from pydantic import BaseModel, Field
 Role = Literal["manager", "member", "pending"]
 
 
+class Caller(BaseModel):
+    """Who a tool works for. Set by code from the turn's state; the model neither sees nor fills it."""
+
+    handle: str
+
+
 class Membership(BaseModel):
     """One team member's registration record. Persisted in `data/team.json`."""
 

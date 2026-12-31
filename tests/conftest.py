@@ -24,3 +24,22 @@ def no_outside_services(monkeypatch):
     """No key and no search service: the agent runs in offline mode unless a test sets up its own fake."""
     for name in ("LLM_API_KEY", "KNOWLEDGE_BACKEND_URL", "TELEGRAM_BOT_TOKEN"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def play(monkeypatch):
+    """Let a scripted model answer one message: play("alice", [("tool", {...})], "done") returns the fake."""
+    from team_assistant.graph import invoke
+    from team_assistant.nodes import agent_turn
+    from tests.fake_model import FakeModel
+
+    monkeypatch.setenv("LLM_API_KEY", "fake")
+
+    def run(handle: str, *script) -> FakeModel:
+        model = FakeModel(*script)
+        monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+        model.reply = invoke(handle, "hello")
+        assert model.script == [], "the script was not played to its end"
+        return model
+
+    return run

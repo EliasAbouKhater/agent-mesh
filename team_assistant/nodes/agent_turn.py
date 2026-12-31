@@ -8,15 +8,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from .. import memory, settings, store
-from ..state import TeamState
-from ..tools import MANAGER_TOOLS, MEMBER_TOOLS, PUBLIC_TOOLS
+from ..state import Caller, TeamState
+from ..tools import tools_for
+from ..tools.run import run_tool
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+PROMPTS = {"manager": "manager.md", "member": "member.md", "pending": "pending.md"}
 MAX_TOOL_ITERATIONS = 6
 
 
@@ -34,14 +36,6 @@ def _build_llm() -> ChatOpenAI:
     )
 
 
-def _resolve_tools_and_prompt(role: str, handle: str) -> tuple[list, str]:
-    if role == "manager":
-        return MANAGER_TOOLS, "manager.md"
-    if role == "member":
-        return MEMBER_TOOLS, "member.md"
-    return PUBLIC_TOOLS, "pending.md"
-
-
 def _render_system(prompt_file: str, handle: str, display_name: str) -> str:
     template = _load_prompt(prompt_file)
     notes = memory.read(handle) if prompt_file != "pending.md" else ""
@@ -52,19 +46,6 @@ def _render_system(prompt_file: str, handle: str, display_name: str) -> str:
     )
 
 
-def _run_tool(tools_by_name: dict, call: dict) -> ToolMessage:
-    name = call["name"]
-    args = call.get("args", {}) or {}
-    tool = tools_by_name.get(name)
-    if not tool:
-        return ToolMessage(content=f"Unknown tool: {name}", tool_call_id=call["id"])
-    try:
-        result = tool.invoke(args)
-    except Exception as e:
-        result = f"Tool error: {e}"
-    return ToolMessage(content=str(result), tool_call_id=call["id"])
-
-
 def agent_turn(state: TeamState) -> dict:
     """Single agent turn: bind tools, run LLM+tool loop, return the final reply."""
     role = state.sender_role
@@ -73,13 +54,11 @@ def agent_turn(state: TeamState) -> dict:
     member = store.get_member(handle)
     display_name = member.display_name if member else handle
 
-    tools, prompt_file = _resolve_tools_and_prompt(role, handle)
-    tools_by_name = {t.name: t for t in tools}
-
-    system_content = _render_system(prompt_file, handle, display_name)
+    caller = Caller(handle=handle)
+    system_content = _render_system(PROMPTS[role], handle, display_name)
 
     if settings.llm_api_key():
-        llm = _build_llm().bind_tools(tools)
+        llm = _build_llm().bind_tools(tools_for(role))
     else:
         # Offline / test fallback: no LLM call, just echo the message.
         return {"reply": f"[offline mode] Received from {handle}: {state.incoming_text}"}
@@ -97,7 +76,7 @@ def agent_turn(state: TeamState) -> dict:
         if not tool_calls:
             return {"reply": response.content, "messages": messages[1:]}  # drop system from persistence
         for call in tool_calls:
-            messages.append(_run_tool(tools_by_name, call))
+            messages.append(run_tool(call, caller))
 
     return {
         "reply": "Reached tool-call limit — try rephrasing or asking me to summarize.",

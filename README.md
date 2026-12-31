@@ -31,6 +31,8 @@ command line or Telegram
         reply
 ```
 
+The role decides which tools the model is offered, and is looked up again when a tool runs. Who is asking is filled in by code (`team_assistant/tools/run.py`): the model has no field for it, so it can't act as somebody else.
+
 | Role | Tools |
 |---|---|
 | Newcomer | `request_join` |
