@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![LangGraph](https://img.shields.io/badge/built%20with-LangGraph-8A2BE2)](https://langchain-ai.github.io/langgraph/)
-[![CI](https://img.shields.io/badge/CI-ai--review--action-purple)](https://github.com/EliasAbouKhater/ai-review-action)
+[![CI](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml/badge.svg)](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml)
 
 **A multi-agent Telegram assistant for a team and its manager.** One manager agent with admin rights; N personalized member agents that learn about their users, use shared tools, and route contributions through an approval workflow. Built on **LangGraph**.
 
@@ -171,7 +171,7 @@ The graph, tool interfaces, and approval logic don't change between these — on
 
 ## CI
 
-This repo is reviewed on every push by [`ai-review-action`](https://github.com/EliasAbouKhater/ai-review-action) — my own GitHub Action that runs ruff + mypy + pytest as a deterministic gate, then adds an LLM triage of any failures and an LLM semantic review of PR diffs (light mode by default, deep 4-subagent mode on PRs labeled `security` or `deep-review`).
+Every pull request runs ruff, mypy, pytest and a file-size check (`scripts/check_layout.py`). No model calls and no keys are needed.
 
 ---
 
