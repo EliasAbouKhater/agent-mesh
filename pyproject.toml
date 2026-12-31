@@ -1,7 +1,7 @@
 [project]
-name = "agent-mesh"
+name = "ai-team-assistant"
 version = "0.1.0"
-description = "Multi-agent Telegram assistant. One admin router + N specialist agents, async file-based IPC, model-agnostic LLM."
+description = "AI Team Assistant: one assistant per person, one shared team knowledge base, a manager who approves. Built on LangGraph."
 requires-python = ">=3.10"
 
 [tool.ruff]
@@ -14,7 +14,6 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]  # assert is fine in tests
-"src/nodes/agent_turn.py" = ["BLE001"]  # tool errors must not crash the graph — intentional broad-catch
 
 [tool.mypy]
 python_version = "3.10"
@@ -23,5 +22,6 @@ follow_imports = "silent"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"

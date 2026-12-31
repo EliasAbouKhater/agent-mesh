@@ -1,0 +1,85 @@
+"""The records the app keeps, each with its rules."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Role = Literal["manager", "member"]
+Status = Literal["pending", "approved", "rejected"]
+
+# Somebody's name in the team. One spelling only, and safe as a file name.
+HANDLE_PATTERN = r"^[a-z][a-z0-9_]{1,30}$"
+Handle = Annotated[str, StringConstraints(pattern=HANDLE_PATTERN)]
+
+
+def now() -> datetime:
+    """The time records are stamped with."""
+    return datetime.now(timezone.utc)
+
+
+class Sender(BaseModel):
+    """Who a message came from: an ID that counts only inside its channel. Set by the channel's code."""
+
+    model_config = ConfigDict(frozen=True)
+
+    channel: str  # "cli" or "telegram"
+    sender_id: str
+
+
+class Member(BaseModel):
+    """Somebody in the team."""
+
+    handle: Handle
+    role: Role
+    display_name: str
+    sender: Sender
+    joined_at: datetime = Field(default_factory=now)
+
+
+class JoinRequest(BaseModel):
+    """Somebody who wants to join; the manager decides."""
+
+    id: str  # J1, J2, ...
+    handle: Handle
+    display_name: str
+    sender: Sender
+    reason: str = ""
+    requested_at: datetime = Field(default_factory=now)
+    status: Status = "pending"
+    manager_note: str = ""
+
+
+class Contribution(BaseModel):
+    """A solved problem a member wants to share; the manager decides."""
+
+    id: str  # C1, C2, ...
+    author_handle: Handle
+    title: str
+    problem: str
+    solution: str
+    tags: list[str] = Field(default_factory=list)
+    submitted_at: datetime = Field(default_factory=now)
+    status: Status = "pending"
+    manager_note: str = ""
+
+
+class Escalation(BaseModel):
+    """Something a member passed on to the manager."""
+
+    id: str  # E1, E2, ...
+    from_handle: Handle
+    message: str
+    sent_at: datetime = Field(default_factory=now)
+
+
+class Notice(BaseModel):
+    """A message that waits for its reader."""
+
+    id: str  # N1, N2, ...
+    to: Sender
+    text: str
+    created_at: datetime = Field(default_factory=now)
+    delivered: bool = False

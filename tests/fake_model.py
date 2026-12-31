@@ -1,0 +1,41 @@
+"""A chat model that plays a script instead of calling a provider: no key, no network.
+
+A script is a list of turns. Each turn is a text (the answer) or a list of tool calls `(name, args)`.
+The fake records which tools it was given and what every tool call returned.
+"""
+
+from __future__ import annotations
+
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
+
+
+class FakeModel:
+    """Stands in for the chat model of one or more messages."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.reply = ""  # what the person got back
+        self.parts: list[str] = []  # the same, message by message, on Telegram
+        self.schemas: dict[str, dict] = {}  # what the model is told about each tool: name -> its fields
+        self.results: list[str] = []  # what the tool calls returned, in order
+
+    def bind_tools(self, tools):
+        """Record the tools the way a real provider would be sent them."""
+        functions = [convert_to_openai_tool(tool)["function"] for tool in tools]
+        self.schemas = {f["name"]: f["parameters"].get("properties", {}) for f in functions}
+        return self
+
+    def invoke(self, messages):
+        """Play the next turn."""
+        answers = []
+        for message in reversed(messages):
+            if not isinstance(message, ToolMessage):
+                break
+            answers.append(str(message.content))
+        self.results += reversed(answers)
+        turn = self.script.pop(0)
+        if isinstance(turn, str):
+            return AIMessage(content=turn)
+        calls = [{"name": name, "args": args, "id": f"call_{n}"} for n, (name, args) in enumerate(turn)]
+        return AIMessage(content="", tool_calls=calls)

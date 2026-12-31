@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - run: ruff check src tests scripts
-      - run: mypy src scripts
+      - run: ruff check team_assistant tests scripts
+      - run: mypy team_assistant scripts
       - run: python -m pytest -q
       - run: python scripts/check_layout.py

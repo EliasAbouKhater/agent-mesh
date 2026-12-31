@@ -1,34 +1,92 @@
-"""Test config — isolate the store and memory to a temp dir per test.
-
-Patches module-level constants directly rather than relying on re-import,
-because tools/graph modules cache their reference to `store` at import time.
-"""
+"""Test config — isolate the store and memory to a temp dir per test, no keys."""
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+import asyncio
+from types import SimpleNamespace
 
 import pytest
 
-# Make `src` importable as a top-level package.
-ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT))
+from team_assistant.data import members, outbox
+from team_assistant.data.records import Member, Sender
+from team_assistant.graph import invoke
+from team_assistant.nodes import agent_turn
+from team_assistant.telegram_gateway import on_message
+from tests.fake_model import FakeModel
 
 
 @pytest.fixture(autouse=True)
 def isolated_paths(tmp_path, monkeypatch):
     """Point store + memory at a fresh temp dir for every test."""
-    from src import memory, store
+    monkeypatch.setenv("STORE_PATH", str(tmp_path / "team.json"))
+    monkeypatch.setenv("MEMORY_ROOT", str(tmp_path / "memory"))
 
-    store_path = tmp_path / "mesh.json"
-    memory_dir = tmp_path / "memory"
 
-    monkeypatch.setattr(store, "DEFAULT_STORE_PATH", store_path)
-    monkeypatch.setattr(memory, "MEMORY_ROOT", memory_dir)
+@pytest.fixture(autouse=True)
+def no_outside_services(monkeypatch):
+    """No key and no search service: the agent runs in offline mode unless a test sets up its own fake."""
+    for name in ("LLM_API_KEY", "KNOWLEDGE_BACKEND_URL", "TELEGRAM_BOT_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def person(name: str) -> Sender:
+    """Somebody on the command line: their name is their identity there."""
+    return Sender(channel="cli", sender_id=name)
 
 
 @pytest.fixture
-def no_llm(monkeypatch):
-    """Force agent_turn into offline mode by ensuring no LLM_API_KEY is set."""
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
+def team():
+    """A manager and two members, on the command line."""
+    for handle, role in (("boss", "manager"), ("alice", "member"), ("bob", "member")):
+        members.add(Member(handle=handle, role=role, display_name=handle.title(), sender=person(handle)))
+
+
+@pytest.fixture
+def script_model(monkeypatch):
+    """Put a scripted model in place of the real one: script_model([("tool", {...})], "done")."""
+    monkeypatch.setenv("LLM_API_KEY", "fake")
+
+    def use(*script) -> FakeModel:
+        model = FakeModel(*script)
+        monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+        return model
+
+    return use
+
+
+@pytest.fixture
+def play(script_model):
+    """One message on the command line with a scripted model: play("alice", [("tool", {...})], "done")."""
+
+    def run(name: str, *script) -> FakeModel:
+        model = script_model(*script)
+        reply = invoke(person(name), "hello")
+        outbox.mark_delivered(reply.notice_ids)
+        model.reply = reply.text
+        assert model.script == [], "the script was not played to its end"
+        return model
+
+    return run
+
+
+@pytest.fixture
+def telegram(script_model):
+    """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
+
+    def run(user_id: int, *script, offline: bool = False) -> FakeModel:
+        model = script_model(*script)
+        sent: list[str] = []
+
+        async def reply_text(text: str) -> None:
+            if offline:
+                raise ConnectionError("Telegram is not there")
+            sent.append(text)
+
+        update = SimpleNamespace(
+            message=SimpleNamespace(text="hello", reply_text=reply_text), effective_user=SimpleNamespace(id=user_id)
+        )
+        asyncio.run(on_message(update, None))
+        model.parts, model.reply = sent, "".join(sent)
+        return model
+
+    return run

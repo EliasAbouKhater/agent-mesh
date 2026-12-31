@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src import memory
+from team_assistant.data import memory
 
 
 class TestMemory:
@@ -10,9 +10,9 @@ class TestMemory:
         assert memory.read("nobody") == ""
 
     def test_append_then_read(self):
-        memory.append("alice", "prefers morning shifts")
+        memory.append("alice", "prefers short agendas")
         content = memory.read("alice")
-        assert "prefers morning shifts" in content
+        assert "prefers short agendas" in content
 
     def test_multiple_appends_accumulate(self):
         memory.append("bob", "fact one")

@@ -1,7 +1,7 @@
 # Checks run before every merge, one command per line, from the repo root. No model calls, no keys needed.
 test -x .venv/bin/python || python3 -m venv .venv
 .venv/bin/pip install -q -r requirements-dev.txt
-.venv/bin/ruff check src tests scripts
-.venv/bin/mypy src scripts
+.venv/bin/ruff check team_assistant tests scripts
+.venv/bin/mypy team_assistant scripts
 env -u LLM_API_KEY -u DEEPSEEK_API_KEY .venv/bin/python -m pytest -q
 .venv/bin/python scripts/check_layout.py

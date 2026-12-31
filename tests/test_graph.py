@@ -1,28 +1,18 @@
-"""Graph-level tests — router + offline agent_turn."""
+"""One message through the graph: each kind of sender gets the right role, and works without a key."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import pytest
 
-from src import store
-from src.graph import invoke
-from src.state import Membership
+from team_assistant.graph import GRAPH, invoke
+from tests.conftest import person
 
 
-class TestRouting:
-    def test_unknown_sender_goes_to_join_flow(self, no_llm):
-        reply = invoke("stranger", "hi")
-        assert "offline mode" in reply.lower()
-        # Router set the role to 'pending', agent_turn ran the offline stub.
+@pytest.mark.parametrize(("name", "role"), [("boss", "manager"), ("alice", "member"), ("stranger", "newcomer")])
+def test_router_sets_the_role(team, name, role):
+    assert GRAPH.invoke({"sender": person(name), "incoming_text": "hi"})["role"] == role
 
-    def test_registered_manager_route(self, no_llm):
-        store.upsert_member(Membership(handle="mgr", role="manager", display_name="M",
-                                        joined_at=datetime.now(timezone.utc)))
-        reply = invoke("mgr", "queue status?")
-        assert "offline mode" in reply.lower()
 
-    def test_registered_member_route(self, no_llm):
-        store.upsert_member(Membership(handle="mem", role="member", display_name="M",
-                                        joined_at=datetime.now(timezone.utc)))
-        reply = invoke("mem", "help")
-        assert "offline mode" in reply.lower()
+def test_offline_mode_answers_without_a_key(team):
+    assert "offline mode" in invoke(person("alice"), "hi").text
+    assert "offline mode" in invoke(person("stranger"), "hi").text
