@@ -14,8 +14,8 @@ import sys
 from dotenv import load_dotenv
 
 from .data import members, outbox
+from .data.db import Refused
 from .data.records import Member, Role, Sender
-from .data.store_file import Refused
 from .graph import invoke
 
 

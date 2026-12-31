@@ -35,11 +35,6 @@ def knowledge_backend_url() -> str:
     return os.environ.get("KNOWLEDGE_BACKEND_URL", "").strip().rstrip("/")
 
 
-def store_path() -> Path:
-    """JSON file with members, requests, contributions, escalations and waiting messages."""
-    return Path(os.environ.get("STORE_PATH", "").strip() or "./data/team.json")
-
-
-def memory_root() -> Path:
-    """Folder with one notes file per person."""
-    return Path(os.environ.get("MEMORY_ROOT", "").strip() or "./data/memory")
+def database_path() -> Path:
+    """SQLite file with everything the app keeps."""
+    return Path(os.environ.get("DATABASE_PATH", "").strip() or "./data/team.db")

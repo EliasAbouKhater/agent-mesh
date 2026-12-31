@@ -9,7 +9,7 @@ from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
-from ..data import memory
+from ..data import notes
 from ..state import Caller
 
 
@@ -19,7 +19,7 @@ def read_own_memory(caller: Annotated[Caller, InjectedToolArg]) -> str:
 
     Use this when you need something from earlier that isn't in the current chat.
     """
-    return memory.read(caller.handle) or "(empty — no notes yet)"
+    return notes.read(caller.handle) or "(empty — no notes yet)"
 
 
 @tool
@@ -29,5 +29,5 @@ def update_own_memory(note: str, caller: Annotated[Caller, InjectedToolArg]) -> 
     Only save facts that stay useful: preferences, projects they work on,
     recurring questions, location. Do NOT save small talk or things that pass.
     """
-    memory.append(caller.handle, note)
+    notes.append(caller.handle, note)
     return "Saved to your notes about this user."

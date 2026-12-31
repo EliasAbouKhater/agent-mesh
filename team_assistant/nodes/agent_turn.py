@@ -1,4 +1,4 @@
-"""The agent-turn node — one LLM call plus tool-calling loop, per role.
+"""The agent-turn node — the model's calls and tool calls for one message, per role.
 
 The role (manager, member or newcomer) determines which tool set is bound and which prompt template is used.
 """
@@ -7,19 +7,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from .. import settings
-from ..data import memory
+from .. import chats, settings
+from ..data import notes
 from ..state import TeamState
 from ..tools import tools_for
 from ..tools.run import run_tool
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PROMPTS = {"manager": "manager.md", "member": "member.md", "newcomer": "newcomer.md"}
-MAX_TOOL_ITERATIONS = 6
+MAX_TOOL_CALLS = 8  # per message
+NOT_RUN = "Not run: this message reached its limit of tool calls."
+UNREADABLE = "Not run: the arguments of this call could not be read."
+LIMIT_REPLY = (
+    "I stopped: this message reached the limit of tool calls. What was already done stays done; "
+    "ask me for one thing at a time."
+)
 
 
 def _load_prompt(name: str) -> str:
@@ -38,16 +44,31 @@ def _build_llm() -> ChatOpenAI:
 
 def _render_system(prompt_file: str, handle: str, display_name: str) -> str:
     template = _load_prompt(prompt_file)
-    notes = memory.read(handle) if handle else ""
+    kept = notes.read(handle) if handle else ""
     return template.format(
         handle=handle,
         display_name=display_name,
-        memory=notes or "(no memory yet)",
+        memory=kept or "(no memory yet)",
     )
 
 
+def _readable(response: AIMessage) -> tuple[AIMessage, set[str]]:
+    """The answer with every tool call in a form that can be saved and sent again, and the IDs of the broken ones.
+
+    A call whose arguments are not valid JSON would otherwise stay in the saved chat and break later requests.
+    """
+    if not response.invalid_tool_calls:
+        return response, set()
+    broken = [
+        {"name": str(c["name"] or "unknown"), "args": {}, "id": str(c["id"] or "")}
+        for c in response.invalid_tool_calls
+    ]
+    calls = [*response.tool_calls, *broken]
+    return AIMessage(content=response.content, tool_calls=calls), {str(call["id"]) for call in broken}
+
+
 def agent_turn(state: TeamState) -> dict:
-    """Single agent turn: bind tools, run LLM+tool loop, return the final reply."""
+    """One message: the model answers, using tools up to the limit, with the earlier chat before it."""
     system_content = _render_system(PROMPTS[state.role], state.handle, state.display_name)
 
     if settings.llm_api_key():
@@ -56,22 +77,25 @@ def agent_turn(state: TeamState) -> dict:
         # Offline / test fallback: no LLM call, just echo the message.
         return {"reply": f"[offline mode] Received from {state.handle or 'a newcomer'}: {state.incoming_text}"}
 
-    messages = [
-        SystemMessage(content=system_content),
-        *state.messages,
-        HumanMessage(content=state.incoming_text),
-    ]
+    history = chats.recent(state.messages)
+    forgotten = [RemoveMessage(id=str(m.id)) for m in state.messages[: len(state.messages) - len(history)]]
+    before = [SystemMessage(content=system_content), *history]  # the system prompt is never saved
+    turn: list = [HumanMessage(content=state.incoming_text)]
+    made = 0
 
-    for _ in range(MAX_TOOL_ITERATIONS):
-        response: AIMessage = llm.invoke(messages)
-        messages.append(response)
-        tool_calls = getattr(response, "tool_calls", None) or []
-        if not tool_calls:
-            return {"reply": response.content, "messages": messages[1:]}  # drop system from persistence
-        for call in tool_calls:
-            messages.append(run_tool(call, state.sender))
+    while made <= MAX_TOOL_CALLS:
+        response, broken = _readable(llm.invoke([*before, *turn]))
+        turn.append(response)
+        if not response.tool_calls:
+            return {"reply": response.content, "messages": [*forgotten, *turn]}
+        for call in response.tool_calls:  # every call gets an answer, also one that is not run
+            made += 1
+            if made > MAX_TOOL_CALLS:
+                turn.append(ToolMessage(content=NOT_RUN, tool_call_id=call["id"]))
+            elif call["id"] in broken:
+                turn.append(ToolMessage(content=UNREADABLE, tool_call_id=call["id"]))
+            else:
+                turn.append(run_tool(call, state.sender))
 
-    return {
-        "reply": "Reached tool-call limit — try rephrasing or asking me to summarize.",
-        "messages": messages[1:],
-    }
+    turn.append(AIMessage(content=LIMIT_REPLY))
+    return {"reply": LIMIT_REPLY, "messages": [*forgotten, *turn]}

@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
+
 from . import members, outbox
+from .db import change, check, insert, mark_decided, query, undecided
 from .records import Contribution
-from .store_file import change, new_id, read, undecided
+
+
+def _contribution(row: sqlite3.Row, **changed: str) -> Contribution:
+    fields = {**dict(row), **changed}
+    fields["tags"] = json.loads(fields["tags"])
+    return check(Contribution, id=f"C{fields.pop('n')}", **fields)
 
 
 def everything() -> list[Contribution]:
     """All contributions, decided ones included."""
-    return [Contribution(**row) for row in read()["contributions"]]
+    return [_contribution(row) for row in query("SELECT * FROM contributions ORDER BY n")]
 
 
 def pending() -> list[Contribution]:
@@ -19,22 +28,24 @@ def pending() -> list[Contribution]:
 
 def submit(author_handle: str, title: str, problem: str, solution: str, tags: list[str]) -> Contribution:
     """Put a solution in the queue."""
-    with change() as data:
-        rows = data["contributions"]
-        contribution = Contribution(
-            id=new_id(rows, "C"), author_handle=author_handle,
-            title=title, problem=problem, solution=solution, tags=tags,
-        )
-        rows.append(contribution.model_dump(mode="json"))
-    return contribution
+    draft = check(
+        Contribution, id="", author_handle=author_handle,
+        title=title, problem=problem, solution=solution, tags=tags,
+    )
+    row = draft.model_dump(mode="json", exclude={"id"})
+    with change() as db:
+        number = insert(db, "contributions", {**row, "tags": json.dumps(row["tags"])})
+    return draft.model_copy(update={"id": f"C{number}"})
 
 
 def decide(contribution_id: str, approve: bool, note: str = "") -> Contribution:
     """Approve or reject a waiting contribution."""
-    with change() as data:
-        row = undecided(data["contributions"], contribution_id)
-        row.update(status="approved" if approve else "rejected", manager_note=note)
-        contribution = Contribution(**row)
+    status = "approved" if approve else "rejected"
+    with change() as db:
+        row = undecided(db, "contributions", "C", contribution_id)
+        contribution = _contribution(row, status=status, manager_note=note)
+        mark_decided(db, "contributions", row["n"], status, note)
         answer = f"Your contribution {contribution.id} '{contribution.title}' was {contribution.status}."
-        outbox.put(data, members.sender_in(data, contribution.author_handle), f"{answer} Note: {note or 'none'}")
+        author = members.sender_in(db, contribution.author_handle)
+        outbox.put(db, author, f"{answer} Note: {note or 'none'}")
     return contribution

@@ -39,6 +39,8 @@ The role decides which tools the model is offered, and is looked up again when a
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
 | Manager | all member tools, plus the lists and decisions for join requests and contributions, `list_escalations`, `broadcast` and `inspect_member` |
 
+Every person has their own saved chat on each channel, so it goes on after a restart and nobody sees another's. The model sees the recent turns up to a set limit, always whole ones. One message can use only a limited number of tool calls; after that the assistant says so and stops.
+
 ### Joining
 
 1. A newcomer writes, and their assistant files a join request with the handle they want.
@@ -54,6 +56,8 @@ The role decides which tools the model is offered, and is looked up again when a
 ### Messages between people
 
 Broadcasts, escalations and the manager's decisions wait in an outbox. Each person gets theirs below the next reply they receive, and a message counts as delivered only after it was sent.
+
+Everything is kept in one SQLite file, so the command line and the Telegram bot can run at the same time. Every record is checked when it is written and when it is read.
 
 A search that failed says it could not check. It never passes for "no match".
 
@@ -86,13 +90,11 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 | `LLM_MODEL` | Model name at that endpoint | DeepSeek's small model, named in `settings.py` |
 | `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
 | `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search says it could not check |
-| `STORE_PATH` | JSON file with members, requests, contributions, escalations and waiting messages | `./data/team.json` |
-| `MEMORY_ROOT` | Folder with one notes file per person | `./data/memory` |
+| `DATABASE_PATH` | SQLite file with everything the app keeps | `./data/team.db` |
 
 ## Limits today
 
-- The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once. The manager works on the command line: to let a Telegram user in, stop the bot, approve the request there and start the bot again.
-- Every message starts a new chat: the assistant remembers its notes, not what was said before.
+- The assistant sees only the recent part of a chat, plus its notes. A newcomer who is let in starts a new chat.
 - The repo has no knowledge base of its own yet, so an approved solution is recorded but can't be searched.
 - Nobody is written to first: a message waits until its reader writes something.
 

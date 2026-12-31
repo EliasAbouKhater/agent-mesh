@@ -19,6 +19,7 @@ class FakeModel:
         self.parts: list[str] = []  # the same, message by message, on Telegram
         self.schemas: dict[str, dict] = {}  # what the model is told about each tool: name -> its fields
         self.results: list[str] = []  # what the tool calls returned, in order
+        self.seen: list[list] = []  # the messages of every request to the model
 
     def bind_tools(self, tools):
         """Record the tools the way a real provider would be sent them."""
@@ -28,6 +29,7 @@ class FakeModel:
 
     def invoke(self, messages):
         """Play the next turn."""
+        self.seen.append(list(messages))
         answers = []
         for message in reversed(messages):
             if not isinstance(message, ToolMessage):
@@ -39,3 +41,25 @@ class FakeModel:
             return AIMessage(content=turn)
         calls = [{"name": name, "args": args, "id": f"call_{n}"} for n, (name, args) in enumerate(turn)]
         return AIMessage(content="", tool_calls=calls)
+
+
+class EchoModel:
+    """Answers with everything the person has said that it was shown: what a real model could remember."""
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        return AIMessage(content="heard: " + " | ".join(str(m.content) for m in messages if m.type == "human"))
+
+
+class EndlessModel(FakeModel):
+    """Calls the same tools again and again, and never answers."""
+
+    def __init__(self, *calls):
+        super().__init__()
+        self.calls = calls
+
+    def invoke(self, messages):
+        self.script.append(list(self.calls))
+        return super().invoke(messages)

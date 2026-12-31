@@ -6,38 +6,44 @@ delivered after sending, so a reply that never got through leaves the message wa
 
 from __future__ import annotations
 
+import sqlite3
+
+from .db import Refused, change, check, insert, nest_sender, query
 from .records import Notice, Sender
-from .store_file import Refused, change, new_id, read
 
 
-def put(data: dict, to: Sender, text: str) -> None:
+def put(db: sqlite3.Connection, to: Sender, text: str) -> None:
     """Add a message inside a change that is already open, so it is written together with what it is about."""
-    rows = data["outbox"]
-    rows.append(Notice(id=new_id(rows, "N"), to=to, text=text).model_dump(mode="json"))
+    draft = check(Notice, id="", to=to, text=text)
+    row = draft.model_dump(mode="json", exclude={"id", "to"})
+    insert(db, "outbox", {**row, **draft.to.model_dump()})
+
+
+def _notice(row: sqlite3.Row) -> Notice:
+    fields = nest_sender(row, "to")
+    return check(Notice, id=f"N{fields.pop('n')}", **fields)
 
 
 def waiting(reader: Sender) -> list[Notice]:
     """Messages this person has not received yet, oldest first."""
-    notices = [Notice(**row) for row in read()["outbox"] if not row["delivered"]]
-    return [n for n in notices if n.to == reader]
+    sql = "SELECT * FROM outbox WHERE delivered = 0 AND channel = ? AND sender_id = ? ORDER BY n"
+    return [_notice(row) for row in query(sql, reader.channel, reader.sender_id)]
 
 
 def mark_delivered(notice_ids: list[str]) -> None:
     """Call this after the messages were sent, never before."""
     if not notice_ids:
         return
-    with change() as data:
-        for row in data["outbox"]:
-            if row["id"] in notice_ids:
-                row["delivered"] = True
+    with change() as db:
+        db.executemany("UPDATE outbox SET delivered = 1 WHERE n = ?", [(int(i.removeprefix("N")),) for i in notice_ids])
 
 
 def send_to_team(from_handle: str, text: str) -> int:
     """A message to everyone but its sender; gives the number of people."""
-    with change() as data:
-        others = [row for row in data["members"] if row["handle"] != from_handle]
+    with change() as db:
+        others = db.execute("SELECT channel, sender_id FROM members WHERE handle != ?", (from_handle,)).fetchall()
         if not others:
             raise Refused("there is nobody else in the team")
         for row in others:
-            put(data, Sender(**row["sender"]), f"To the team, from {from_handle}: {text}")
+            put(db, check(Sender, **dict(row)), f"To the team, from {from_handle}: {text}")
     return len(others)

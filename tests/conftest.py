@@ -1,4 +1,4 @@
-"""Test config — isolate the store and memory to a temp dir per test, no keys."""
+"""Test config — keep the database in a temp dir per test, no keys."""
 
 from __future__ import annotations
 
@@ -17,9 +17,8 @@ from tests.fake_model import FakeModel
 
 @pytest.fixture(autouse=True)
 def isolated_paths(tmp_path, monkeypatch):
-    """Point store + memory at a fresh temp dir for every test."""
-    monkeypatch.setenv("STORE_PATH", str(tmp_path / "team.json"))
-    monkeypatch.setenv("MEMORY_ROOT", str(tmp_path / "memory"))
+    """Point the database at a fresh temp dir for every test."""
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "team.db"))
 
 
 @pytest.fixture(autouse=True)
