@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from team_assistant.graph import GRAPH, invoke
+from team_assistant.graph import invoke, run_turn
 from tests.conftest import person
 
 
 @pytest.mark.parametrize(("name", "role"), [("boss", "manager"), ("alice", "member"), ("stranger", "newcomer")])
 def test_router_sets_the_role(team, name, role):
-    assert GRAPH.invoke({"sender": person(name), "incoming_text": "hi"})["role"] == role
+    assert run_turn(person(name), "hi")["role"] == role
 
 
 def test_offline_mode_answers_without_a_key(team):

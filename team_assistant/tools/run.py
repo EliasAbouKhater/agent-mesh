@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import ToolCall, ToolMessage
 
 from ..data import members
 from ..data.db import Refused
@@ -20,7 +20,7 @@ from . import tools_for
 log = logging.getLogger("team_assistant.tools")
 
 
-def run_tool(call: dict, sender: Sender) -> ToolMessage:
+def run_tool(call: ToolCall, sender: Sender) -> ToolMessage:
     """The result of one tool call as a message for the model; a tool that fails never ends the turn."""
     member = members.by_sender(sender)
     allowed = {tool.name: tool for tool in tools_for(member.role if member else "newcomer")}
@@ -29,8 +29,9 @@ def run_tool(call: dict, sender: Sender) -> ToolMessage:
         result = f"'{call['name']}' is not allowed for this person. Nothing was done."
     else:
         caller = Caller(sender=sender, handle=member.handle if member else "")
+        arguments: dict[str, object] = {**call["args"], "caller": caller}
         try:
-            result = str(tool.invoke({**(call.get("args") or {}), "caller": caller}))
+            result = str(tool.invoke(arguments))
         except Refused as reason:
             result = f"Refused, nothing was changed: {reason}."
         except Exception as error:

@@ -39,6 +39,8 @@ The role decides which tools the model is offered, and is looked up again when a
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
 | Manager | all member tools, plus the lists and decisions for join requests and contributions, `list_escalations`, `broadcast` and `inspect_member` |
 
+Every person has their own saved chat on each channel, so it goes on after a restart and nobody sees another's. The model sees the recent turns up to a set limit, always whole ones. One message can use only a limited number of tool calls; after that the assistant says so and stops.
+
 ### Joining
 
 1. A newcomer writes, and their assistant files a join request with the handle they want.
@@ -92,7 +94,7 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 
 ## Limits today
 
-- Every message starts a new chat: the assistant remembers its notes, not what was said before.
+- The assistant sees only the recent part of a chat, plus its notes. A newcomer who is let in starts a new chat.
 - The repo has no knowledge base of its own yet, so an approved solution is recorded but can't be searched.
 - Nobody is written to first: a message waits until its reader writes something.
 

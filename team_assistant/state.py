@@ -42,6 +42,6 @@ class TeamState(BaseModel):
     handle: str = ""
     display_name: str = ""
 
-    # The chat with the model, and what the sender gets back.
+    # The saved chat with the model, and what the sender gets back.
     messages: Annotated[list[BaseMessage], add_messages] = Field(default_factory=list)
     reply: str = ""
