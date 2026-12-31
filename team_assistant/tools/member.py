@@ -1,4 +1,4 @@
-"""Member-side tools: joining the mesh, escalating to the manager, logging solutions."""
+"""Member-side tools: joining the team, escalating to the manager, logging solutions."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from ..state import ContributionCandidate, JoinRequest
 
 @tool
 def request_join(handle: str, display_name: str, reason: str = "") -> str:
-    """Request to join the mesh. Manager must approve before you can use member tools.
+    """Request to join the team. Manager must approve before you can use member tools.
 
-    `handle` is your permanent identifier (e.g. 'member_delta'). `display_name`
+    `handle` is your permanent identifier (e.g. 'dana'). `display_name`
     is what teammates see. `reason` is a short note for the manager.
     """
     if store.get_member(handle):

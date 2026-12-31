@@ -1,4 +1,4 @@
-"""Tiny JSON-file store for mesh state (members, join requests, contributions).
+"""Tiny JSON-file store for the team state (members, join requests, contributions).
 
 Kept intentionally simple: one file, atomic writes, no schema migrations. Swap
 for Postgres/SQLite if this ever needed to scale.
@@ -7,20 +7,19 @@ for Postgres/SQLite if this ever needed to scale.
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from pathlib import Path
 from threading import Lock
 
+from . import settings
 from .state import ContributionCandidate, JoinRequest, Membership
 
 _LOCK = Lock()
-DEFAULT_STORE_PATH = Path(os.environ.get("MESH_STORE_PATH", "./data/mesh.json"))
 
 
 def _resolve(path: Path | None) -> Path:
-    """Resolve at call time so test patches to DEFAULT_STORE_PATH take effect."""
-    return path if path is not None else DEFAULT_STORE_PATH
+    """The given path, or the one from the settings."""
+    return path if path is not None else settings.store_path()
 
 
 def _empty() -> dict:

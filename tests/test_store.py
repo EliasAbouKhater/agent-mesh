@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from src import store
-from src.state import ContributionCandidate, JoinRequest, Membership
+from team_assistant import store
+from team_assistant.state import ContributionCandidate, JoinRequest, Membership
 
 
 class TestMembers:

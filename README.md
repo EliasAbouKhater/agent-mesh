@@ -1,191 +1,90 @@
-# agent-mesh
+# AI Team Assistant
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![LangGraph](https://img.shields.io/badge/built%20with-LangGraph-8A2BE2)](https://langchain-ai.github.io/langgraph/)
 [![CI](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml/badge.svg)](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml)
 
-**A multi-agent Telegram assistant for a team and its manager.** One manager agent with admin rights; N personalized member agents that learn about their users, use shared tools, and route contributions through an approval workflow. Built on **LangGraph**.
+**One assistant per person, one shared team knowledge base, a manager who approves.** Built on LangGraph, with a command line and an optional Telegram bot.
 
----
+> This repo is being rebuilt in small steps. This page describes what works today.
 
-## Why this exists
+## What it does
 
-Small operational teams need something between "a group chat" and "a full ticketing system." The pattern that works: **one agent per person**, each with its own memory and skills, coordinated through a manager agent that holds admin rights over shared state. This repo is a clean-room implementation of that pattern.
+An ordinary office team needs something between a group chat and a ticket system. Here every person talks to their own assistant:
 
----
+- **A member's assistant** searches the shared knowledge base, keeps notes about its person, submits solved problems for the team and passes questions on to the manager.
+- **The manager's assistant** also lists what is waiting, approves or rejects it, sends a message to everyone and can read a member's notes.
+- **A newcomer** can only ask to join. The manager decides.
 
-## Architecture
-
-```
-                 Telegram (or CLI simulator)
-                            │
-                            ▼
-              ┌─────────────────────────────┐
-              │  router (LangGraph node)     │
-              │  looks up sender → role      │
-              └──────────────┬──────────────┘
-                             │
-        ┌────────────────────┼────────────────────┐
-        ▼                    ▼                    ▼
-   manager turn         member turn         pending-join turn
-   (admin tools)      (member tools)         (request_join only)
-                             │
-                             ▼
-              ┌─────────────────────────────┐
-              │  tool loop  (LangChain @tool)│
-              │                              │
-              │  • search_knowledge → maintenance-search
-              │  • check_similar    → dedup before contribute
-              │  • log_solution     → contribution queue
-              │  • read/update_memory → per-agent MEMORY.md
-              │  • escalate         → manager inbox
-              │                              │
-              │  Manager only:               │
-              │  • approve/reject join       │
-              │  • approve/reject contribute │
-              │  • broadcast, inspect_member │
-              └─────────────────────────────┘
-```
-
-**Key design choices:**
-
-1. **LangGraph for orchestration.** The state graph makes the manager/member routing and the approval gates explicit and inspectable. LangSmith traces come for free.
-2. **Role-based tool binding.** A single `agent_turn` node picks the tool set at runtime based on `sender_role`. Manager gets everything; members get the member subset; pending users can only call `request_join`.
-3. **Per-agent memory as a human-readable file.** `data/memory/<handle>.md` — a plain markdown file per agent. Human-editable, easy to inspect, mirrors what real production agents actually do.
-4. **Model-agnostic LLM.** OpenAI-compatible client. Defaults to DeepSeek; swap `LLM_BASE_URL` for OpenAI, OpenRouter, Together, Groq, or a local Ollama.
-5. **Approval-gated contributions.** When a member submits a solution to the shared knowledge base, the agent runs a dedup check first, then the contribution sits in a queue until the manager approves or rejects it with feedback.
-
----
-
-## Flows
-
-### Joining the mesh
+## How a message travels
 
 ```
-New user → messages the bot → routed to pending-join agent
-                                    │
-                                    ▼
-                        agent calls request_join()
-                                    │
-                                    ▼
-                    Manager sees pending, calls approve_join()
-                                    │
-                                    ▼
-                       User is a member — full tool access
+command line or Telegram
+          │
+          ▼
+       router            who is this: manager, member or newcomer?
+          │
+          ▼
+     agent turn          prompt and tools for that role, then a loop of
+          │              model and tool calls, with a limit
+          ▼
+        reply
 ```
 
-### Contributing a solution
+| Role | Tools |
+|---|---|
+| Newcomer | `request_join` |
+| Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
+| Manager | all member tools, plus the lists and decisions for join requests and contributions, `broadcast` and `inspect_member` |
 
-```
-Member: "I fixed the bracket issue by tightening to 12nm"
-    │
-    ▼
-Agent: "Want to share this with the team?"
-    │  Yes
-    ▼
-Agent calls check_similar(title, problem)
-    │
-    ├── close match found → agent asks user whether it's an update
-    │
-    └── no match → agent calls log_solution(...)
-                            │
-                            ▼
-                     Contribution queued for manager
-                            │
-                            ▼
-                 Manager reviews → approve_contribution(idx, note)
-                                or reject_contribution(idx, note)
-                            │
-                            ▼
-                    Member sees the manager's decision
-```
+### Sharing a solution
 
----
+1. A member tells their assistant about a problem they solved: "The projector showed no picture, HDMI 2 on the remote fixed it."
+2. The assistant asks whether to share it, and looks for similar entries first.
+3. The solution waits for the manager, who approves or rejects it with a note.
 
 ## Quick start
 
-### Local CLI (no Telegram required)
-
 ```bash
-git clone https://github.com/EliasAbouKhater/agent-mesh
-cd agent-mesh
+git clone https://github.com/EliasAbouKhater/agent-mesh ai-team-assistant
+cd ai-team-assistant
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp config/example.env .env                  # then set LLM_API_KEY in .env
 
-cp config/example.env .env
-# Edit .env: set LLM_API_KEY (any OpenAI-compatible provider)
-
-python -m src.cli_demo --seed       # seed one manager + two members
-python -m src.cli_demo --as manager # chat as the manager
+python -m team_assistant.cli_demo --seed    # a manager and two members, alice and bob
+python -m team_assistant.cli_demo           # chat as the manager
+python -m team_assistant.cli_demo --as alice
 ```
 
-### With Telegram
+Without a key the app runs in offline mode: it only repeats your message.
 
-```bash
-# Add TELEGRAM_BOT_TOKEN to .env (from @BotFather)
-python -m src.telegram_gateway
-```
+For Telegram, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.telegram_gateway`.
 
-### With Docker + live knowledge backend
+## Settings
 
-Runs agent-mesh alongside a [maintenance-search](https://github.com/EliasAbouKhater/maintenance-search) instance so the `search_knowledge` tool has a real backend:
+All of them are in `config/example.env`, and are read in `team_assistant/settings.py`.
 
-```bash
-docker compose up
-```
-
----
-
-## Configuration
-
-All via environment variables (see `config/example.env`):
-
-| Variable | Purpose |
-|---|---|
-| `LLM_API_KEY` | Required. API key for your LLM provider. |
-| `LLM_BASE_URL` | OpenAI-compatible endpoint. Default: `https://api.deepseek.com/v1`. |
-| `LLM_MODEL` | Model name. Default: `deepseek-chat`. |
-| `TELEGRAM_BOT_TOKEN` | Optional. Needed only for Telegram mode. |
-| `KNOWLEDGE_BACKEND_URL` | Optional. URL of a maintenance-search-compatible service. Without it, `search_knowledge` returns "no matches". |
-| `MESH_STORE_PATH` | Path for the JSON state file. Default: `./data/mesh.json`. |
-| `MEMORY_ROOT` | Directory for per-agent MEMORY.md files. Default: `./data/memory`. |
-
----
-
-## What's demo vs production
-
-Deliberately kept simple to keep the repo readable:
-
-| Concern | Demo | Production would use |
+| Setting | Purpose | Default |
 |---|---|---|
-| State store | JSON file with a `threading.Lock` | Postgres / Redis |
-| Inter-agent IPC | Single process, function calls through the graph | Message queue (Redis Streams, NATS) |
-| Auth | Telegram user ID matching | OAuth + role-based access control |
-| Memory | Markdown file per agent | Same file + vector store for semantic recall |
-| Broadcast | Logs the message | Real per-member Telegram sends |
-| Escalation | Written to the contribution queue | Manager DM + on-call rotation |
+| `LLM_API_KEY` | Key of your model provider | none: offline mode |
+| `LLM_BASE_URL` | Any OpenAI-compatible endpoint | `https://api.deepseek.com/v1` |
+| `LLM_MODEL` | Model name | `deepseek-chat` |
+| `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
+| `KNOWLEDGE_BACKEND_URL` | A search service that takes `POST /search` | none: every search finds nothing |
+| `STORE_PATH` | JSON file with members, requests and contributions | `./data/team.json` |
+| `MEMORY_ROOT` | Folder with one notes file per person | `./data/memory` |
 
-The graph, tool interfaces, and approval logic don't change between these — only the backing implementations swap.
+## Limits today
 
----
+- The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once.
+- Every message starts a new chat: the assistant remembers its notes, not what was said before.
+- The repo has no knowledge base of its own yet.
 
-## CI
+## Checks
 
-Every pull request runs ruff, mypy, pytest and a file-size check (`scripts/check_layout.py`). No model calls and no keys are needed.
-
----
-
-## Tech stack
-
-- **[LangGraph](https://langchain-ai.github.io/langgraph/)** — state graph orchestration
-- **[LangChain](https://python.langchain.com/)** — `@tool` decorator, tool-calling
-- **[python-telegram-bot](https://python-telegram-bot.org/)** v21+ — Telegram integration
-- **[pydantic](https://docs.pydantic.dev/)** — typed state model
-- **[httpx](https://www.python-httpx.org/)** — HTTP to the knowledge backend
-- Any **OpenAI-compatible** LLM (DeepSeek, OpenAI, OpenRouter, Together, Groq, Ollama…)
-
----
+`pip install -r requirements-dev.txt`, then the same commands as in [ci.yml](.github/workflows/ci.yml): ruff, mypy, pytest and `scripts/check_layout.py` (files stay short, each says what it does, no unused setting). They need no key and call no model.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

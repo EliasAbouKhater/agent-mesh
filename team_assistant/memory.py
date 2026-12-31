@@ -7,19 +7,19 @@ opening the file.
 
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
-MEMORY_ROOT = Path(os.environ.get("MEMORY_ROOT", "./data/memory"))
+from . import settings
+
 MAX_MEMORY_CHARS = 8_000  # cap what we inject into every prompt
 
 _LOCK = Lock()
 
 
 def _path(handle: str) -> Path:
-    return MEMORY_ROOT / f"{handle}.md"
+    return settings.memory_root() / f"{handle}.md"
 
 
 def read(handle: str) -> str:

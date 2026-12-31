@@ -1,9 +1,9 @@
-"""Local CLI simulator — run the mesh without Telegram.
+"""AI Team Assistant on the command line — no Telegram needed.
 
 Usage:
-    python -m src.cli_demo                    # interactive, defaults to manager
-    python -m src.cli_demo --as member_alpha  # send as a specific handle
-    python -m src.cli_demo --seed             # seed a manager and 2 sample members
+    python -m team_assistant.cli_demo                    # interactive, defaults to manager
+    python -m team_assistant.cli_demo --as alice  # send as a specific handle
+    python -m team_assistant.cli_demo --seed             # seed a manager and 2 sample members
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from .graph import invoke
 from .state import Membership
 
 
-def seed_mesh() -> None:
+def seed_team() -> None:
     """Seed a manager + two pre-approved members for a runnable demo."""
     now = datetime.now(timezone.utc)
     store.upsert_member(
@@ -27,14 +27,14 @@ def seed_mesh() -> None:
                    joined_at=now, requested_at=now)
     )
     store.upsert_member(
-        Membership(handle="member_alpha", role="member", display_name="Alpha",
+        Membership(handle="alice", role="member", display_name="Alice",
                    joined_at=now, requested_at=now)
     )
     store.upsert_member(
-        Membership(handle="member_bravo", role="member", display_name="Bravo",
+        Membership(handle="bob", role="member", display_name="Bob",
                    joined_at=now, requested_at=now)
     )
-    print("Seeded: manager, member_alpha, member_bravo.")
+    print("Seeded: manager, alice, bob.")
 
 
 def main() -> int:
@@ -46,14 +46,14 @@ def main() -> int:
     args = p.parse_args()
 
     if args.seed:
-        seed_mesh()
+        seed_team()
         return 0
 
     if args.once:
         print(invoke(args.handle, args.once))
         return 0
 
-    print(f"agent-mesh CLI (as {args.handle}) — ctrl-D to quit")
+    print(f"AI Team Assistant (as {args.handle}) — ctrl-D to quit")
     try:
         while True:
             try:

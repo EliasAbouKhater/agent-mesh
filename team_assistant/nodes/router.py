@@ -7,10 +7,10 @@ It runs first in every invocation.
 from __future__ import annotations
 
 from .. import store
-from ..state import MeshState
+from ..state import TeamState
 
 
-def router(state: MeshState) -> dict:
+def router(state: TeamState) -> dict:
     """Populate `state.route` based on the sender's registration status."""
     member = store.get_member(state.sender_handle)
     if member is None:
@@ -22,6 +22,6 @@ def router(state: MeshState) -> dict:
     return {"route": "unknown"}
 
 
-def route_selector(state: MeshState) -> str:
+def route_selector(state: TeamState) -> str:
     """Edge condition used by LangGraph to pick the next node."""
     return state.route or "unknown"

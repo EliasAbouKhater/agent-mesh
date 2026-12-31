@@ -16,7 +16,7 @@ from .. import memory
 def read_own_memory(handle: str) -> str:
     """Return the agent's persistent notes about the user and their work.
 
-    Pass your own `handle` (e.g. 'member_alpha'). Use this at the start of a
+    Pass your own `handle` (e.g. 'alice'). Use this at the start of a
     turn if you need to recall past context that isn't in the current thread.
     """
     content = memory.read(handle)
@@ -27,8 +27,8 @@ def read_own_memory(handle: str) -> str:
 def update_own_memory(handle: str, note: str) -> str:
     """Append a durable fact to the agent's memory file.
 
-    Only save non-trivial facts: user preferences, machines they work on,
-    recurring problems, location. Do NOT save conversational fluff or
+    Only save non-trivial facts: user preferences, projects they work on,
+    recurring questions, location. Do NOT save conversational fluff or
     ephemeral state.
     """
     memory.append(handle, note)

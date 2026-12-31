@@ -1,4 +1,4 @@
-"""Knowledge-base tools — hit the external maintenance-search service.
+"""Knowledge-base tools — ask the knowledge search service.
 
 `search_knowledge` is what members call when they want to look up past
 solutions. `check_similar` is the dedup helper used by the contribution flow
@@ -10,21 +10,21 @@ rather than erroring — keeps the demo runnable offline.
 
 from __future__ import annotations
 
-import os
-
 import httpx
 from langchain_core.tools import tool
 
-KNOWLEDGE_BACKEND_URL = os.environ.get("KNOWLEDGE_BACKEND_URL", "").rstrip("/")
+from .. import settings
+
 DEFAULT_TIMEOUT = 10.0
 
 
 def _post_search(query: str, top_k: int) -> list[dict]:
-    if not KNOWLEDGE_BACKEND_URL:
+    url = settings.knowledge_backend_url()
+    if not url:
         return []
     try:
         r = httpx.post(
-            f"{KNOWLEDGE_BACKEND_URL}/search",
+            f"{url}/search",
             json={"query": query, "top_k": top_k},
             timeout=DEFAULT_TIMEOUT,
         )
@@ -47,7 +47,7 @@ def search_knowledge(query: str, top_k: int = 5) -> str:
         return "No matches found in the shared knowledge base."
     lines = [f"Top {len(hits)} match(es) for: {query}", ""]
     for i, h in enumerate(hits, 1):
-        title = h.get("title") or h.get("equipment") or "(untitled)"
+        title = h.get("title") or "(untitled)"
         problem = h.get("problem", "")[:200]
         solution = h.get("solution", "")[:200]
         lines.append(f"{i}. **{title}**")
@@ -73,7 +73,7 @@ def check_similar(title: str, problem: str, top_k: int = 3) -> str:
         return "No similar entries found — safe to submit as a new contribution."
     lines = [f"Found {len(hits)} potentially-similar entry/entries:", ""]
     for i, h in enumerate(hits, 1):
-        title_h = h.get("title") or h.get("equipment") or "(untitled)"
+        title_h = h.get("title") or "(untitled)"
         lines.append(f"{i}. **{title_h}** (id: {h.get('id', '?')})")
         if h.get("problem"):
             lines.append(f"   {h['problem'][:200]}")

@@ -1,4 +1,4 @@
-"""LangGraph assembly — the mesh state graph.
+"""LangGraph assembly — the path of one message.
 
 Flow:
 
@@ -22,12 +22,12 @@ from langgraph.graph import END, START, StateGraph
 
 from .nodes.agent_turn import agent_turn
 from .nodes.router import route_selector, router
-from .state import MeshState
+from .state import TeamState
 
 
 def build_graph():
-    """Compile and return the mesh graph. Cached at module scope by the caller."""
-    workflow = StateGraph(MeshState)
+    """Compile and return the graph. Cached at module scope by the caller."""
+    workflow = StateGraph(TeamState)
 
     workflow.add_node("router", router)
     workflow.add_node("agent_turn", agent_turn)
@@ -54,6 +54,6 @@ GRAPH = build_graph()
 
 def invoke(handle: str, text: str) -> str:
     """Convenience wrapper — send one message, get the reply."""
-    initial = MeshState(sender_handle=handle, sender_role="pending", incoming_text=text)
+    initial = TeamState(sender_handle=handle, sender_role="pending", incoming_text=text)
     result = GRAPH.invoke(initial)
     return result.get("reply", "")

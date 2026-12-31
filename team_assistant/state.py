@@ -1,6 +1,6 @@
 """Typed state that flows through every LangGraph node.
 
-The `MeshState` is the single source of truth per graph invocation. Nodes read
+The `TeamState` is the single source of truth per graph invocation. Nodes read
 from it and return partial updates that LangGraph merges back in.
 """
 
@@ -17,9 +17,9 @@ Role = Literal["manager", "member", "pending"]
 
 
 class Membership(BaseModel):
-    """One team member's registration record. Persisted in `data/mesh.json`."""
+    """One team member's registration record. Persisted in `data/team.json`."""
 
-    handle: str  # e.g. "member_alpha"
+    handle: str  # e.g. "alice"
     role: Role
     display_name: str
     telegram_user_id: int | None = None
@@ -28,7 +28,7 @@ class Membership(BaseModel):
 
 
 class JoinRequest(BaseModel):
-    """A pending request to join the mesh — must be approved by the manager."""
+    """A pending request to join the team — must be approved by the manager."""
 
     handle: str
     display_name: str
@@ -48,13 +48,12 @@ class ContributionCandidate(BaseModel):
     problem: str
     solution: str
     tags: list[str] = Field(default_factory=list)
-    similar_ids: list[str] = Field(default_factory=list)  # populated by dedup node
     submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     status: Literal["pending", "approved", "rejected"] = "pending"
     manager_note: str = ""
 
 
-class MeshState(BaseModel):
+class TeamState(BaseModel):
     """The state object that LangGraph threads through every node."""
 
     # Who this turn is for.
@@ -68,12 +67,5 @@ class MeshState(BaseModel):
     # Routing decision made by the router node.
     route: Literal["manager", "member", "join_request", "unknown"] | None = None
 
-    # Set when a tool call produces a side-effect the graph needs to remember.
-    pending_contribution: ContributionCandidate | None = None
-    pending_join: JoinRequest | None = None
-
     # Terminal output — what gets returned to the caller (CLI or Telegram).
     reply: str = ""
-
-    # Optional trace tag for LangSmith / logs.
-    turn_id: str = ""

@@ -61,8 +61,7 @@ def list_pending_contributions() -> str:
         return "No pending contributions."
     lines = [f"{len(pending)} pending contribution(s):"]
     for i, c in enumerate(pending):
-        similar = f" (similar to: {', '.join(c.similar_ids)})" if c.similar_ids else ""
-        lines.append(f"#{i} by {c.author_handle}: **{c.title}**{similar}")
+        lines.append(f"#{i} by {c.author_handle}: **{c.title}**")
     return "\n".join(lines)
 
 

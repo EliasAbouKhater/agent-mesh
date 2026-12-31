@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from src import store
-from src.state import Membership
-from src.tools.admin import (
+from team_assistant import store
+from team_assistant.state import Membership
+from team_assistant.tools.admin import (
     approve_contribution,
     approve_join,
     list_pending_contributions,
     list_pending_joins,
     reject_join,
 )
-from src.tools.member import log_solution, request_join
+from team_assistant.tools.member import log_solution, request_join
 
 
 class TestJoinFlow:
@@ -56,11 +56,11 @@ class TestJoinFlow:
 class TestContributionFlow:
     def test_log_then_approve(self):
         log_solution.invoke({
-            "author_handle": "member_alpha", "title": "loose bracket",
-            "problem": "vibration cracks bracket", "solution": "tighten bolts to 12nm", "tags": ["mech"]
+            "author_handle": "alice", "title": "projector shows no picture",
+            "problem": "the meeting room screen stays black", "solution": "pick HDMI 2 on the remote", "tags": ["meeting-room"]
         })
         pending = list_pending_contributions.invoke({})
-        assert "loose bracket" in pending
+        assert "projector shows no picture" in pending
         out = approve_contribution.invoke({"idx": 0, "note": "clear write-up"})
         assert "approved" in out.lower()
         assert len(store.list_contributions(status="approved")) == 1

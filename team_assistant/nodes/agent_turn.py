@@ -6,15 +6,14 @@ The role determines which tool set is bound and which prompt template is used.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from .. import memory, store
-from ..state import MeshState
+from .. import memory, settings, store
+from ..state import TeamState
 from ..tools import MANAGER_TOOLS, MEMBER_TOOLS, PUBLIC_TOOLS
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -28,9 +27,9 @@ def _load_prompt(name: str) -> str:
 def _build_llm() -> ChatOpenAI:
     """OpenAI-compatible client — works with DeepSeek, OpenAI, OpenRouter, Ollama."""
     return ChatOpenAI(
-        model=os.environ.get("LLM_MODEL", "deepseek-chat"),
-        api_key=SecretStr(os.environ.get("LLM_API_KEY", "")),
-        base_url=os.environ.get("LLM_BASE_URL", "https://api.deepseek.com/v1"),
+        model=settings.llm_model(),
+        api_key=SecretStr(settings.llm_api_key()),
+        base_url=settings.llm_base_url(),
         temperature=0.2,
     )
 
@@ -66,7 +65,7 @@ def _run_tool(tools_by_name: dict, call: dict) -> ToolMessage:
     return ToolMessage(content=str(result), tool_call_id=call["id"])
 
 
-def agent_turn(state: MeshState) -> dict:
+def agent_turn(state: TeamState) -> dict:
     """Single agent turn: bind tools, run LLM+tool loop, return the final reply."""
     role = state.sender_role
     handle = state.sender_handle
@@ -79,7 +78,7 @@ def agent_turn(state: MeshState) -> dict:
 
     system_content = _render_system(prompt_file, handle, display_name)
 
-    if os.environ.get("LLM_API_KEY"):
+    if settings.llm_api_key():
         llm = _build_llm().bind_tools(tools)
     else:
         # Offline / test fallback: no LLM call, just echo the message.

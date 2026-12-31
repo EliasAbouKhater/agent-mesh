@@ -35,6 +35,6 @@ MANAGER_TOOLS = [
     inspect_member,
 ]
 
-PUBLIC_TOOLS = [request_join]  # available before joining the mesh
+PUBLIC_TOOLS = [request_join]  # available before joining the team
 
 __all__ = ["MANAGER_TOOLS", "MEMBER_TOOLS", "PUBLIC_TOOLS"]
