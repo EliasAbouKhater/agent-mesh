@@ -1,59 +1,34 @@
-"""LangGraph assembly — the path of one message.
+"""The path of one message: START -> router -> agent_turn -> END.
 
-Flow:
-
-    START
-      ↓
-    router  (decides: manager / member / join_request)
-      ↓
-    agent_turn  (single node, tool-set + prompt selected by role)
-      ↓
-    END
-
-The graph is deliberately thin: role-based routing + one agent turn. All
-tool orchestration (tool calls, dedup checks, approval writes) happens
-INSIDE the tool implementations, which are LangGraph-agnostic. That keeps the
-graph readable and the tools reusable outside of LangGraph.
+The router finds out who is asking, the agent turn picks the prompt and the tools for that role. What a tool
+may do is decided in the tools and the data layer, not here.
 """
 
 from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
+from .data.records import Sender
 from .nodes.agent_turn import agent_turn
-from .nodes.router import route_selector, router
+from .nodes.router import router
 from .state import TeamState
 
 
 def build_graph():
-    """Compile and return the graph. Cached at module scope by the caller."""
+    """Compile the graph."""
     workflow = StateGraph(TeamState)
-
     workflow.add_node("router", router)
     workflow.add_node("agent_turn", agent_turn)
-
     workflow.add_edge(START, "router")
-    workflow.add_conditional_edges(
-        "router",
-        route_selector,
-        {
-            "manager": "agent_turn",
-            "member": "agent_turn",
-            "join_request": "agent_turn",
-            "unknown": END,
-        },
-    )
+    workflow.add_edge("router", "agent_turn")
     workflow.add_edge("agent_turn", END)
-
     return workflow.compile()
 
 
-# Module-level singleton — build once, invoke many times.
+# Built once, used for every message.
 GRAPH = build_graph()
 
 
-def invoke(handle: str, text: str) -> str:
-    """Convenience wrapper — send one message, get the reply."""
-    initial = TeamState(sender_handle=handle, sender_role="pending", incoming_text=text)
-    result = GRAPH.invoke(initial)
-    return result.get("reply", "")
+def invoke(sender: Sender, text: str) -> str:
+    """Send one message, get the reply."""
+    return GRAPH.invoke(TeamState(sender=sender, incoming_text=text)).get("reply", "")

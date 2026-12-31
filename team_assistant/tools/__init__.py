@@ -2,7 +2,7 @@
 
 from langchain_core.tools import BaseTool
 
-from ..state import Role
+from ..state import TurnRole
 from .admin import (
     approve_contribution,
     approve_join,
@@ -38,12 +38,12 @@ MANAGER_TOOLS = [
     inspect_member,
 ]
 
-PUBLIC_TOOLS = [request_join]  # available before joining the team
+NEWCOMER_TOOLS = [request_join]  # available before joining the team
 
 
-def tools_for(role: Role) -> list[BaseTool]:
+def tools_for(role: TurnRole) -> list[BaseTool]:
     """The tools a role may use: the model is offered these, and only these run."""
-    return {"manager": MANAGER_TOOLS, "member": MEMBER_TOOLS, "pending": PUBLIC_TOOLS}[role]
+    return {"manager": MANAGER_TOOLS, "member": MEMBER_TOOLS, "newcomer": NEWCOMER_TOOLS}[role]
 
 
-__all__ = ["MANAGER_TOOLS", "MEMBER_TOOLS", "PUBLIC_TOOLS", "tools_for"]
+__all__ = ["MANAGER_TOOLS", "MEMBER_TOOLS", "NEWCOMER_TOOLS", "tools_for"]

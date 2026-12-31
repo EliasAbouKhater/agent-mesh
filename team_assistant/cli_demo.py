@@ -2,7 +2,7 @@
 
 Usage:
     python -m team_assistant.cli_demo                    # interactive, defaults to manager
-    python -m team_assistant.cli_demo --as alice  # send as a specific handle
+    python -m team_assistant.cli_demo --as alice  # send as somebody else; a name not in the team is a newcomer
     python -m team_assistant.cli_demo --seed             # seed a manager and 2 sample members
 """
 
@@ -10,37 +10,34 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
-from . import store
+from .data import members
+from .data.records import Member, Role, Sender
+from .data.store_file import Refused
 from .graph import invoke
-from .state import Membership
 
 
 def seed_team() -> None:
-    """Seed a manager + two pre-approved members for a runnable demo."""
-    now = datetime.now(timezone.utc)
-    store.upsert_member(
-        Membership(handle="manager", role="manager", display_name="Team Manager",
-                   joined_at=now, requested_at=now)
-    )
-    store.upsert_member(
-        Membership(handle="alice", role="member", display_name="Alice",
-                   joined_at=now, requested_at=now)
-    )
-    store.upsert_member(
-        Membership(handle="bob", role="member", display_name="Bob",
-                   joined_at=now, requested_at=now)
-    )
-    print("Seeded: manager, alice, bob.")
+    """Add a manager and two members, so there is somebody to chat as. Leaves people already there alone."""
+    people: list[tuple[str, Role, str]] = [
+        ("manager", "manager", "Team Manager"), ("alice", "member", "Alice"), ("bob", "member", "Bob"),
+    ]
+    for handle, role, name in people:
+        try:
+            members.add(Member(
+                handle=handle, role=role, display_name=name, sender=Sender(channel="cli", sender_id=handle)
+            ))
+            print(f"Added {handle}.")
+        except Refused as reason:
+            print(f"Skipped {handle}: {reason}.")
 
 
 def main() -> int:
     load_dotenv()
     p = argparse.ArgumentParser()
-    p.add_argument("--as", dest="handle", default="manager", help="Handle to send messages as")
+    p.add_argument("--as", dest="handle", default="manager", help="Who sends the messages")
     p.add_argument("--seed", action="store_true", help="Seed the store and exit")
     p.add_argument("--once", help="Send one message and exit (non-interactive)")
     args = p.parse_args()
@@ -49,8 +46,10 @@ def main() -> int:
         seed_team()
         return 0
 
+    sender = Sender(channel="cli", sender_id=args.handle)
+
     if args.once:
-        print(invoke(args.handle, args.once))
+        print(invoke(sender, args.once))
         return 0
 
     print(f"AI Team Assistant (as {args.handle}) — ctrl-D to quit")
@@ -63,7 +62,7 @@ def main() -> int:
                 return 0
             if not line:
                 continue
-            reply = invoke(args.handle, line)
+            reply = invoke(sender, line)
             print(f"\n{reply}\n")
     except KeyboardInterrupt:
         print()

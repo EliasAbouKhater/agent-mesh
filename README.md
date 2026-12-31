@@ -39,11 +39,17 @@ The role decides which tools the model is offered, and is looked up again when a
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
 | Manager | all member tools, plus the lists and decisions for join requests and contributions, `broadcast` and `inspect_member` |
 
+### Joining
+
+1. A newcomer writes, and their assistant files a join request with the handle they want.
+2. The manager sees it with a fixed ID, such as `J1`, and approves or rejects that ID.
+3. The person who sent the request is a member from their next message on. The channel says who that is (the Telegram user ID, for example), not the model.
+
 ### Sharing a solution
 
 1. A member tells their assistant about a problem they solved: "The projector showed no picture, HDMI 2 on the remote fixed it."
 2. The assistant asks whether to share it, and looks for similar entries first.
-3. The solution waits for the manager, who approves or rejects it with a note.
+3. The solution waits for the manager under a fixed ID, such as `C1`. The manager approves or rejects that ID with a note. What is decided stays decided.
 
 ## Quick start
 
@@ -79,7 +85,7 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 
 ## Limits today
 
-- The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once.
+- The store is one JSON file. Its lock works inside one process, so run the command line or the Telegram bot, not both at once. The manager works on the command line: to let a Telegram user in, stop the bot, approve the request there and start the bot again.
 - Every message starts a new chat: the assistant remembers its notes, not what was said before.
 - The repo has no knowledge base of its own yet.
 

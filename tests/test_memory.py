@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from team_assistant import memory
+from team_assistant.data import memory
 
 
 class TestMemory:

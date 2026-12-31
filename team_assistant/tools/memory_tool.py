@@ -9,7 +9,7 @@ from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
-from .. import memory
+from ..data import memory
 from ..state import Caller
 
 

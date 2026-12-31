@@ -1,8 +1,8 @@
 """Telegram gateway — maps Telegram messages onto graph invocations.
 
-Each Telegram user_id is looked up in the store to find the matching handle.
-If none is registered, the graph routes the message through the pending-join
-flow so the user can request access.
+The Telegram user ID is the sender's identity: Telegram vouches for it, so nobody can
+type their way into somebody else's account. An ID that is not in the team is a
+newcomer, who can ask to join.
 
 Set TELEGRAM_BOT_TOKEN in the environment to enable this. Without a token,
 `python -m team_assistant.telegram_gateway` exits cleanly with a hint.
@@ -17,32 +17,20 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
-from . import settings, store
+from . import settings
+from .data.records import Sender
 from .graph import invoke
 
 log = logging.getLogger("team_assistant.telegram")
 
 
-def _handle_for_user(user_id: int) -> str:
-    """Find the handle associated with a Telegram user ID.
-
-    Falls back to `tg_<id>` when the user isn't yet in the store, so the graph
-    routes them into the pending-join flow.
-    """
-    for m in store.list_members():
-        if m.telegram_user_id == user_id:
-            return m.handle
-    return f"tg_{user_id}"
-
-
 async def on_message(update: Update, _ctx: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.message.text or not update.effective_user:
         return
-    user_id = update.effective_user.id
+    sender = Sender(channel="telegram", sender_id=str(update.effective_user.id))
     text = update.message.text
-    handle = _handle_for_user(user_id)
     try:
-        reply = invoke(handle, text)
+        reply = invoke(sender, text)
     except Exception:
         log.exception("graph.invoke failed")
         reply = "Sorry — I hit an error handling that. Try again or rephrase."

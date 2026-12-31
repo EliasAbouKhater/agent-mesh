@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
-from . import settings
+from .. import settings
 
 MAX_MEMORY_CHARS = 8_000  # cap what we inject into every prompt
 

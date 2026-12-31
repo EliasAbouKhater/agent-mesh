@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+import asyncio
+from types import SimpleNamespace
 
 import pytest
 
-# Make `team_assistant` importable as a top-level package.
-ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT))
+from team_assistant.data import members
+from team_assistant.data.records import Member, Sender
+from team_assistant.graph import invoke
+from team_assistant.nodes import agent_turn
+from team_assistant.telegram_gateway import on_message
+from tests.fake_model import FakeModel
 
 
 @pytest.fixture(autouse=True)
@@ -26,20 +29,60 @@ def no_outside_services(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.fixture
-def play(monkeypatch):
-    """Let a scripted model answer one message: play("alice", [("tool", {...})], "done") returns the fake."""
-    from team_assistant.graph import invoke
-    from team_assistant.nodes import agent_turn
-    from tests.fake_model import FakeModel
+def person(name: str) -> Sender:
+    """Somebody on the command line: their name is their identity there."""
+    return Sender(channel="cli", sender_id=name)
 
+
+@pytest.fixture
+def team():
+    """A manager and two members, on the command line."""
+    for handle, role in (("boss", "manager"), ("alice", "member"), ("bob", "member")):
+        members.add(Member(handle=handle, role=role, display_name=handle.title(), sender=person(handle)))
+
+
+@pytest.fixture
+def script_model(monkeypatch):
+    """Put a scripted model in place of the real one: script_model([("tool", {...})], "done")."""
     monkeypatch.setenv("LLM_API_KEY", "fake")
 
-    def run(handle: str, *script) -> FakeModel:
+    def use(*script) -> FakeModel:
         model = FakeModel(*script)
         monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
-        model.reply = invoke(handle, "hello")
+        return model
+
+    return use
+
+
+@pytest.fixture
+def play(script_model):
+    """One message on the command line with a scripted model: play("alice", [("tool", {...})], "done")."""
+
+    def run(name: str, *script) -> FakeModel:
+        model = script_model(*script)
+        model.reply = invoke(person(name), "hello")
         assert model.script == [], "the script was not played to its end"
+        return model
+
+    return run
+
+
+@pytest.fixture
+def telegram(script_model):
+    """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
+
+    def run(user_id: int, *script) -> FakeModel:
+        model = script_model(*script)
+        sent: list[str] = []
+
+        async def reply_text(text: str) -> None:
+            sent.append(text)
+
+        update = SimpleNamespace(
+            message=SimpleNamespace(text="hello", reply_text=reply_text), effective_user=SimpleNamespace(id=user_id)
+        )
+        asyncio.run(on_message(update, None))
+        model.reply = "\n".join(sent)
         return model
 
     return run
