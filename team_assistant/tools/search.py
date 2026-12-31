@@ -12,6 +12,7 @@ import httpx
 from langchain_core.tools import tool
 
 from .. import settings
+from ..text import one_line
 
 TIMEOUT_SECONDS = 10.0
 COULD_NOT_CHECK = "Could not check the knowledge base: {why}. Tell the user; this does not say whether an entry exists."
@@ -43,10 +44,10 @@ def _search(query: str, top_k: int) -> list[dict]:
 
 def _describe(number: int, hit: dict) -> str:
     """One entry as text for the model."""
-    lines = [f"{number}. **{hit.get('title') or '(untitled)'}** (id: {hit.get('id', '?')})"]
+    lines = [f"{number}. **{one_line(str(hit.get('title') or '(untitled)'))}** (id: {one_line(str(hit.get('id', '?')))})"]
     for name in ("problem", "solution"):
         if hit.get(name):
-            lines.append(f"   {name.title()}: {str(hit[name])[:200]}")
+            lines.append(f"   {name.title()}: {one_line(str(hit[name]))[:200]}")
     return "\n".join(lines)
 
 

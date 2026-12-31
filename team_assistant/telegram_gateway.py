@@ -27,6 +27,7 @@ log = logging.getLogger("team_assistant.telegram")
 
 
 MAX_CHARS = 4096  # Telegram refuses a longer message
+MORE = "… "  # starts every later part of a long reply, so it can't look like a new message
 
 
 async def on_message(update: Update, _ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -40,8 +41,9 @@ async def on_message(update: Update, _ctx: ContextTypes.DEFAULT_TYPE) -> None:
         log.exception("graph.invoke failed")
         reply = Reply(text="Sorry — I hit an error handling that. Try again or rephrase.")
     text = reply.text or "(no reply)"
-    for start in range(0, len(text), MAX_CHARS):
-        await update.message.reply_text(text[start:start + MAX_CHARS])
+    size = MAX_CHARS - len(MORE)
+    for start in range(0, len(text), size):
+        await update.message.reply_text((MORE if start else "") + text[start:start + size])
     outbox.mark_delivered(reply.notice_ids)
 
 

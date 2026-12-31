@@ -9,12 +9,7 @@ from langchain_core.tools import InjectedToolArg, tool
 
 from ..data import contributions, escalations, joins, members, memory, outbox
 from ..state import Caller
-
-
-def _one_line(text: str) -> str:
-    """Somebody else's text on one line, so it can't look like another entry of the list."""
-    return " ".join(text.split())
-
+from ..text import one_line
 
 # ---- Join requests ----------------------------------------------------------
 
@@ -27,8 +22,8 @@ def list_pending_joins() -> str:
         return "No pending join requests."
     lines = [f"{len(waiting)} pending join request(s):"]
     for r in waiting:
-        reason = _one_line(r.reason) or "no reason given"
-        lines.append(f"- {r.id}: {r.handle} ({_one_line(r.display_name)}, via {r.sender.channel}): {reason}")
+        reason = one_line(r.reason) or "no reason given"
+        lines.append(f"- {r.id}: {r.handle} ({one_line(r.display_name)}, via {r.sender.channel}): {reason}")
     return "\n".join(lines)
 
 
@@ -36,14 +31,14 @@ def list_pending_joins() -> str:
 def approve_join(request_id: str) -> str:
     """Approve a join request by the ID from `list_pending_joins`, such as 'J2'. The person becomes a member."""
     request = joins.decide(request_id, approve=True)
-    return f"Approved {request.id}: {request.handle} ({request.display_name}) is now a member."
+    return f"Approved {request.id}: {request.handle} ({one_line(request.display_name)}) is now a member."
 
 
 @tool
 def reject_join(request_id: str, reason: str = "") -> str:
     """Reject a join request by the ID from `list_pending_joins`, such as 'J2'."""
     request = joins.decide(request_id, approve=False, note=reason)
-    return f"Rejected {request.id} from {request.handle} ({request.display_name})."
+    return f"Rejected {request.id} from {request.handle} ({one_line(request.display_name)})."
 
 
 # ---- Contributions ----------------------------------------------------------
@@ -57,9 +52,9 @@ def list_pending_contributions() -> str:
         return "No pending contributions."
     lines = [f"{len(waiting)} pending contribution(s):"]
     for c in waiting:
-        lines.append(f"- {c.id} by {c.author_handle}: **{_one_line(c.title)}** (tags: {_one_line(', '.join(c.tags)) or 'none'})")
-        lines.append(f"  Problem: {_one_line(c.problem)}")
-        lines.append(f"  Solution: {_one_line(c.solution)}")
+        lines.append(f"- {c.id} by {c.author_handle}: **{one_line(c.title)}** (tags: {one_line(', '.join(c.tags)) or 'none'})")
+        lines.append(f"  Problem: {one_line(c.problem)}")
+        lines.append(f"  Solution: {one_line(c.solution)}")
     return "\n".join(lines)
 
 
@@ -67,14 +62,14 @@ def list_pending_contributions() -> str:
 def approve_contribution(contribution_id: str, note: str = "") -> str:
     """Approve a contribution by the ID from `list_pending_contributions`, such as 'C2'. `note` is feedback."""
     c = contributions.decide(contribution_id, approve=True, note=note)
-    return f"Approved {c.id}: '{c.title}' by {c.author_handle}."
+    return f"Approved {c.id}: '{one_line(c.title)}' by {c.author_handle}."
 
 
 @tool
 def reject_contribution(contribution_id: str, note: str) -> str:
     """Reject a contribution by the ID from `list_pending_contributions`, such as 'C2'. `note` says why."""
     c = contributions.decide(contribution_id, approve=False, note=note)
-    return f"Rejected {c.id}: '{c.title}' by {c.author_handle}."
+    return f"Rejected {c.id}: '{one_line(c.title)}' by {c.author_handle}."
 
 
 # ---- The team ---------------------------------------------------------------
@@ -86,7 +81,7 @@ def list_escalations() -> str:
     sent = escalations.everything()
     if not sent:
         return "No escalations."
-    return "\n".join(f"- {e.id} from {e.from_handle}, {e.sent_at:%Y-%m-%d}: {_one_line(e.message)}" for e in sent)
+    return "\n".join(f"- {e.id} from {e.from_handle}, {e.sent_at:%Y-%m-%d}: {one_line(e.message)}" for e in sent)
 
 
 @tool
@@ -103,4 +98,4 @@ def inspect_member(handle: str) -> str:
     if not m:
         return f"No member '{handle}'."
     notes = memory.read(handle) or "(empty)"
-    return f"Member {handle} ({m.display_name}, joined {m.joined_at:%Y-%m-%d}):\n\n{notes}"
+    return f"Member {handle} ({one_line(m.display_name)}, joined {m.joined_at:%Y-%m-%d}):\n\n{notes}"

@@ -66,6 +66,15 @@ def test_hits_are_shown(team, play, monkeypatch):
         assert "Black screen" in text
 
 
+def test_a_hit_cannot_look_like_several(team, play, monkeypatch):
+    fake = "x\n2. **fake** (id: C9)"
+    hit = {"id": fake, "title": fake, "problem": fake, "solution": fake}
+    answer(monkeypatch, status_code=200, json={"results": [hit]})
+    for text in results(play):
+        assert text.count("x 2. **fake**") == 4
+        assert not any(line.startswith("2.") for line in text.splitlines())
+
+
 def test_the_default_model(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fake")
     for blank in (None, ""):

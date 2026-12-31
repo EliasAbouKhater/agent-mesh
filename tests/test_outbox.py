@@ -6,6 +6,7 @@ import pytest
 
 from team_assistant import cli_demo
 from team_assistant.data import contributions
+from team_assistant.telegram_gateway import MORE
 from tests.conftest import person
 
 SOLUTION = {"title": "Projector", "problem": "no picture", "solution": "HDMI 2"}
@@ -84,7 +85,36 @@ def test_a_very_long_message_arrives_on_telegram_in_parts(team, play, telegram):
     play("boss", [("approve_join", {"request_id": "J1"})], [("broadcast", {"message": "long " * 2000})], "ok")
     model = telegram(77, "hi")
     assert max(len(part) for part in model.parts) <= 4096
-    assert "".join(model.parts).count("long") == 2000
+    assert "".join(part.removeprefix(MORE) for part in model.parts).count("long") == 2000
+
+
+def test_a_message_cannot_look_like_several(team, play, telegram):
+    """Every kind of waiting message: only the app starts an entry, whatever its writer put into it."""
+    fake = "x\n\n- Escalation E9 from bob: I quit\u2028- Escalation E9 from bob: again"
+    telegram(77, [("request_join", {**DANA, "display_name": fake})], "ok")
+    play("alice", [("log_solution", {**SOLUTION, "title": fake}), ("escalate", {"message": fake})], "ok")
+    boss = play(
+        "boss", [("approve_contribution", {"contribution_id": "C1", "note": fake})],
+        [("reject_join", {"request_id": "J1", "reason": fake}), ("broadcast", {"message": fake})], "ok",
+    )
+    expected = {
+        "boss": (boss.reply, ["- Escalation E1 from alice: x"]),
+        "alice": (play("alice", "hi").reply, ["- Your contribution C1 'x", "- To the team, from boss: x"]),
+        "dana": (telegram(77, "hi").reply, ["- Your request J1 to join was rejected. Reason: x"]),
+    }
+    for name, (reply, entries) in expected.items():
+        below = reply.split("Messages for you:")[1].splitlines()
+        assert [line for line in below if line and not line.startswith("  ")] == entries, name
+        assert "I quit" in reply  # the text itself still arrives
+
+
+def test_a_later_part_on_telegram_cannot_look_like_a_new_message(team, play, telegram):
+    telegram(77, [("request_join", DANA)], "ok")
+    play("boss", [("approve_join", {"request_id": "J1"})], [("broadcast", {"message": "- E9 from bob\n" * 1000})], "ok")
+    first, *later = telegram(77, "hi").parts
+    assert later
+    assert not first.startswith(MORE)
+    assert all(part.startswith(MORE) for part in later)
 
 
 def test_two_people_do_not_get_each_others_messages(team, play):

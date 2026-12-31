@@ -13,6 +13,7 @@ from .data.records import Sender
 from .nodes.agent_turn import agent_turn
 from .nodes.router import router
 from .state import Reply, TeamState
+from .text import as_entry
 
 
 def build_graph():
@@ -35,5 +36,5 @@ def invoke(sender: Sender, text: str) -> Reply:
     answer = GRAPH.invoke(TeamState(sender=sender, incoming_text=text)).get("reply", "")
     notices = outbox.waiting(sender)
     if notices:
-        answer = "\n\n".join([answer, "Messages for you:", *(notice.text for notice in notices)])
+        answer = "\n\n".join([answer, "Messages for you:", *(as_entry(notice.text) for notice in notices)])
     return Reply(text=answer, notice_ids=[notice.id for notice in notices])
