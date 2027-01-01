@@ -45,3 +45,4 @@ class TeamState(BaseModel):
     # The saved chat with the model, and what the sender gets back.
     messages: Annotated[list[BaseMessage], add_messages] = Field(default_factory=list)
     reply: str = ""
+    footnotes: list[str] = Field(default_factory=list)  # the app's own notes, shown below the reply

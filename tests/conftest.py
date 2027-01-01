@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ import pytest
 
 from team_assistant.channels.telegram_bot import on_message
 from team_assistant.data import members, outbox
+from team_assistant.data.db import change
 from team_assistant.data.records import Member, Sender
 from team_assistant.graph import invoke
 from team_assistant.knowledge import index
@@ -18,6 +20,8 @@ from team_assistant.nodes import agent_turn
 from team_assistant.tools import client
 from team_assistant.tools.server import mcp
 from tests.fake_model import FakeModel
+
+YES_TO = re.compile(r"Reply `(yes A\d+)`")  # what the app asks the manager to write
 
 
 @pytest.fixture(scope="session")
@@ -74,7 +78,7 @@ def script_model(monkeypatch):
 
     def use(*script) -> FakeModel:
         model = FakeModel(*script)
-        monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+        monkeypatch.setattr(agent_turn, "build_llm", lambda: model)
         return model
 
     return use
@@ -84,15 +88,36 @@ def script_model(monkeypatch):
 def play(script_model):
     """One message on the command line with a scripted model: play("alice", [("tool", {...})], "done")."""
 
-    def run(name: str, *script) -> FakeModel:
+    def run(name: str, *script, text: str = "hello") -> FakeModel:
         model = script_model(*script)
-        reply = invoke(person(name), "hello")
+        reply = invoke(person(name), text)
         outbox.mark_delivered(reply.notice_ids)
         model.reply = reply.text
         assert model.script == [], "the script was not played to its end"
         return model
 
     return run
+
+
+@pytest.fixture
+def boss_does(play):
+    """The manager has each action prepared and says yes to the ID shown: gives the result of each."""
+
+    def run(*calls) -> list[str]:
+        results = []
+        for call in calls:
+            asked = YES_TO.search(play("boss", [call], "prepared").reply)
+            assert asked, f"{call[0]} was not put before the manager"
+            results.append(play("boss", text=asked.group(1)).reply)
+        return results
+
+    return run
+
+
+def decided(module, item_id: str, approve: bool, note: str = ""):
+    """A decision straight in the data layer, for tests about what comes after it."""
+    with change() as db:
+        return module.decide(db, item_id, approve, note)
 
 
 def telegram_update(user_id: int, text: str, reply_text, chat: str = "private"):
@@ -108,16 +133,16 @@ def telegram_update(user_id: int, text: str, reply_text, chat: str = "private"):
 def telegram(script_model):
     """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
 
-    def run(user_id: int, *script, offline: bool = False) -> FakeModel:
+    def run(user_id: int, *script, text: str = "hello", offline: bool = False) -> FakeModel:
         model = script_model(*script)
         sent: list[str] = []
 
-        async def reply_text(text: str) -> None:
+        async def reply_text(part: str) -> None:
             if offline:
                 raise ConnectionError("Telegram is not there")
-            sent.append(text)
+            sent.append(part)
 
-        asyncio.run(on_message(telegram_update(user_id, "hello", reply_text), None))
+        asyncio.run(on_message(telegram_update(user_id, text, reply_text), None))
         model.parts, model.reply = sent, "".join(sent)
         return model
 

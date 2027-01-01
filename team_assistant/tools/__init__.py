@@ -11,6 +11,7 @@ from .admin import (
     approve_join,
     broadcast,
     inspect_member,
+    list_audit_log,
     list_escalations,
     list_pending_contributions,
     list_pending_joins,
@@ -38,6 +39,7 @@ MANAGER_TOOLS = [
     list_escalations,
     broadcast,
     inspect_member,
+    list_audit_log,
 ]
 
 NEWCOMER_TOOLS = [request_join]  # available before joining the team
@@ -48,4 +50,8 @@ def tools_for(role: TurnRole) -> list[BaseTool]:
     return {"manager": MANAGER_TOOLS, "member": MEMBER_TOOLS, "newcomer": NEWCOMER_TOOLS}[role]
 
 
-__all__ = ["MANAGER_TOOLS", "MEMBER_TOOLS", "NEWCOMER_TOOLS", "tools_for"]
+KNOWN_NAMES = frozenset(tool.name for tool in [*MANAGER_TOOLS, *NEWCOMER_TOOLS])
+SEARCH_NAMES = frozenset({"search_knowledge", "check_similar"})  # what counts as a search while the server is down
+
+
+__all__ = ["KNOWN_NAMES", "MANAGER_TOOLS", "MEMBER_TOOLS", "NEWCOMER_TOOLS", "SEARCH_NAMES", "tools_for"]

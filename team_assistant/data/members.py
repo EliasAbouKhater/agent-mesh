@@ -47,6 +47,13 @@ def add_to(db: sqlite3.Connection, member: Member) -> None:
     insert(db, "members", {**row, **member.sender.model_dump()})
 
 
+def handle_in(db: sqlite3.Connection, sender: Sender) -> str:
+    """The handle behind a channel identity, inside a change that is already open; empty for a newcomer."""
+    identity = (sender.channel, sender.sender_id)
+    row = db.execute("SELECT handle FROM members WHERE channel = ? AND sender_id = ?", identity).fetchone()
+    return str(row["handle"]) if row else ""
+
+
 def sender_in(db: sqlite3.Connection, handle: str) -> Sender:
     """Where a member writes from, inside a change that is already open."""
     row = db.execute("SELECT channel, sender_id FROM members WHERE handle = ?", (handle,)).fetchone()

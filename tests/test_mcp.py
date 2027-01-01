@@ -9,6 +9,7 @@ from team_assistant.data import contributions
 from team_assistant.knowledge import index
 from team_assistant.tools import client
 from team_assistant.tools.answer import Answer
+from tests.conftest import decided
 
 REAL_SERVER = client.server  # conftest replaces it with the in-process one
 PARENTS = {"query": "How long is new parent leave?"}
@@ -24,7 +25,7 @@ def stopped():
 
 def test_a_client_lists_and_calls_both_tools(team, monkeypatch):
     monkeypatch.setattr(client, "server", REAL_SERVER)
-    contributions.decide(contributions.submit("alice", **PROJECTOR, solution="Use HDMI 2", tags=[]).id, approve=True)
+    decided(contributions, contributions.submit("alice", **PROJECTOR, solution="Use HDMI 2", tags=[]).id, approve=True)
     index.build()
     listed = client.list_tools()
     assert listed is not None
@@ -67,8 +68,8 @@ def test_without_an_index_nothing_is_submitted_and_the_reply_says_why(team, play
 
 
 def test_a_working_search_adds_no_note(team, play):
-    model = play("alice", EVERY_SEARCH, "done")
-    assert model.reply == "done"
+    model = play("alice", EVERY_SEARCH, "Shared.\nSource: New Parent Leave")
+    assert model.reply == "Shared.\nSource: New Parent Leave"
     assert [c.id for c in contributions.everything()] == ["C1"]
 
 

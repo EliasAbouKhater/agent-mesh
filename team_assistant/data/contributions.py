@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from . import members, outbox
-from .db import change, check, insert, mark_decided, query, undecided
+from . import audit, members, outbox
+from .db import change, check, insert, mark_decided, query, undecided_row
 from .records import Contribution
 
 
@@ -35,17 +35,22 @@ def submit(author_handle: str, title: str, problem: str, solution: str, tags: li
     row = draft.model_dump(mode="json", exclude={"id"})
     with change() as db:
         number = insert(db, "contributions", {**row, "tags": json.dumps(row["tags"])})
+        audit.add(db, members.sender_in(db, author_handle), "log_solution", f"C{number}", "done")
     return draft.model_copy(update={"id": f"C{number}"})
 
 
-def decide(contribution_id: str, approve: bool, note: str = "") -> Contribution:
-    """Approve or reject a waiting contribution."""
+def undecided(db: sqlite3.Connection, contribution_id: str) -> Contribution:
+    """The waiting contribution with this ID; refuses one that is not there or already decided."""
+    return _contribution(undecided_row(db, "contributions", "C", contribution_id))
+
+
+def decide(db: sqlite3.Connection, contribution_id: str, approve: bool, note: str = "") -> Contribution:
+    """Approve or reject a waiting contribution, inside a change that is already open."""
     status = "approved" if approve else "rejected"
-    with change() as db:
-        row = undecided(db, "contributions", "C", contribution_id)
-        contribution = _contribution(row, status=status, manager_note=note)
-        mark_decided(db, "contributions", row["n"], status, note)
-        answer = f"Your contribution {contribution.id} '{contribution.title}' was {contribution.status}."
-        author = members.sender_in(db, contribution.author_handle)
-        outbox.put(db, author, f"{answer} Note: {note or 'none'}")
+    row = undecided_row(db, "contributions", "C", contribution_id)
+    contribution = _contribution(row, status=status, manager_note=note)
+    mark_decided(db, "contributions", row["n"], status, note)
+    answer = f"Your contribution {contribution.id} '{contribution.title}' was {contribution.status}."
+    author = members.sender_in(db, contribution.author_handle)
+    outbox.put(db, author, f"{answer} Note: {note or 'none'}")
     return contribution

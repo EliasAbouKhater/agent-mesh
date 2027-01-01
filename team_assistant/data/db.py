@@ -32,6 +32,16 @@ SCHEMA = (
        text TEXT NOT NULL, created_at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS outbox (n INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL,
        sender_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL, delivered INTEGER NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS actions (n INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL,
+       sender_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL, text TEXT NOT NULL, shown TEXT NOT NULL,
+       prepared_at TEXT NOT NULL, status TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS audit (n INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, channel TEXT NOT NULL,
+       sender_id TEXT NOT NULL, handle TEXT NOT NULL, action TEXT NOT NULL, item_id TEXT NOT NULL,
+       result TEXT NOT NULL)""",
+    """CREATE TRIGGER IF NOT EXISTS audit_stays BEFORE UPDATE ON audit
+       BEGIN SELECT RAISE(ABORT, 'the audit log is only added to'); END""",
+    """CREATE TRIGGER IF NOT EXISTS audit_is_kept BEFORE DELETE ON audit
+       BEGIN SELECT RAISE(ABORT, 'the audit log is only added to'); END""",
 )
 
 Record = TypeVar("Record", bound=BaseModel)
@@ -58,7 +68,7 @@ def nest_sender(row: sqlite3.Row, name: str) -> dict[str, Any]:
 
 
 def mark_decided(db: sqlite3.Connection, table: str, number: int, status: str, note: str) -> None:
-    """Keep the manager's decision on a row that `undecided` gave out, inside the same change."""
+    """Keep the manager's decision on a row that `undecided_row` gave out, inside the same change."""
     db.execute(f"UPDATE {table} SET status = ?, manager_note = ? WHERE n = ?", (status, note, number))
 
 
@@ -68,8 +78,8 @@ def connect() -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=BUSY_SECONDS, isolation_level=None, check_same_thread=False)
     connection.row_factory = sqlite3.Row
-    for table in SCHEMA:
-        connection.execute(table)
+    for statement in SCHEMA:
+        connection.execute(statement)
     return connection
 
 
@@ -101,7 +111,7 @@ def insert(db: sqlite3.Connection, table: str, values: dict[str, Any]) -> int:
     return int(cursor.lastrowid or 0)
 
 
-def undecided(db: sqlite3.Connection, table: str, letter: str, item_id: str) -> sqlite3.Row:
+def undecided_row(db: sqlite3.Connection, table: str, letter: str, item_id: str) -> sqlite3.Row:
     """The row with this ID, such as J3, to decide on; refuses one that is not there or already decided."""
     wanted = item_id.strip().lstrip("#").upper()
     number = wanted.removeprefix(letter)
