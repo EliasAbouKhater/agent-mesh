@@ -51,7 +51,7 @@ def server_in_process(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
     """No key: the agent runs in offline mode unless a test sets up its own fake."""
-    for name in ("LLM_API_KEY", "TELEGRAM_BOT_TOKEN"):
+    for name in ("LLM_API_KEY", "TELEGRAM_BOT_TOKEN", "WEB_API_KEY", "WEB_HOST", "WEB_PORT"):
         monkeypatch.delenv(name, raising=False)
 
 

@@ -10,6 +10,6 @@ COPY handbook ./handbook
 
 ENV PYTHONUNBUFFERED=1
 
-# Default: Telegram gateway. Override the command to use the command line instead:
+# Default: the Telegram bot. Override the command to use the command line instead:
 #   docker run ... python -m team_assistant --seed
 CMD ["python", "-m", "team_assistant.channels.telegram_bot"]

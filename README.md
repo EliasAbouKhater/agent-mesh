@@ -4,7 +4,7 @@
 [![LangGraph](https://img.shields.io/badge/built%20with-LangGraph-8A2BE2)](https://langchain-ai.github.io/langgraph/)
 [![CI](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml/badge.svg)](https://github.com/EliasAbouKhater/agent-mesh/actions/workflows/ci.yml)
 
-**One assistant per person, one shared team knowledge base, a manager who approves.** Built on LangGraph, with a command line and an optional Telegram bot.
+**One assistant per person, one shared team knowledge base, a manager who approves.** Built on LangGraph, with a command line, an optional Telegram bot and a small web endpoint.
 
 > This repo is being rebuilt in small steps. This page describes what works today.
 
@@ -19,7 +19,7 @@ An ordinary office team needs something between a group chat and a ticket system
 ## How a message travels
 
 ```
-command line or Telegram
+command line, Telegram or web
           │
           ▼
        router            who is this: manager, member or newcomer?
@@ -58,7 +58,7 @@ Every person has their own saved chat on each channel, so it goes on after a res
 
 Broadcasts, escalations and the manager's decisions wait in an outbox. Each person gets theirs below the next reply they receive, and a message counts as delivered only after it was sent.
 
-Everything is kept in one SQLite file, so the command line and the Telegram bot can run at the same time. Every record is checked when it is written and when it is read.
+Everything is kept in one SQLite file, so the command line, the Telegram bot and the web endpoint can run at the same time. Every record is checked when it is written and when it is read.
 
 The handbook searches run on an MCP server that the app starts itself (`team_assistant/tools/server.py`). A search that failed says it is down. It never passes for "no match", and nothing is submitted while it is down.
 
@@ -85,6 +85,18 @@ Without a key the app runs in offline mode: it only repeats your message.
 
 For Telegram, which is optional, `pip install -r requirements-telegram.txt`, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.channels.telegram_bot`. The bot answers private chats only, one person's messages in order and different people side by side. A long reply arrives in parts.
 
+### Web endpoint
+
+Set `WEB_API_KEY` in `.env` (for example to the output of `python -c "import secrets; print(secrets.token_urlsafe(32))"`) and run `python -m team_assistant.channels.web`. It listens on `127.0.0.1:8080` and does not start without a key. One request is one message (here from a second terminal that has the same key in `WEB_API_KEY`):
+
+```bash
+curl -s http://127.0.0.1:8080/messages \
+  -H "Authorization: Bearer $WEB_API_KEY" \
+  -d '{"sender_id": "dana", "text": "I would like to join"}'
+```
+
+The answer is `{"reply": "..."}`. A request is at most 16 KB. Web senders are their own people: `dana` on the web is not `dana` on the command line or on Telegram. A web sender joins like any newcomer. The key speaks for every web sender, so give it only to a program you trust to say who is writing. The endpoint has no TLS of its own.
+
 ## Settings
 
 All of them are in `config/example.env`, and are read in `team_assistant/settings.py`.
@@ -95,6 +107,8 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 | `LLM_BASE_URL` | Any OpenAI-compatible endpoint | DeepSeek |
 | `LLM_MODEL` | Model name at that endpoint | DeepSeek's small model, named in `settings.py` |
 | `TELEGRAM_BOT_TOKEN` | Only for Telegram | none |
+| `WEB_API_KEY` | Only for the web endpoint | none: it does not start |
+| `WEB_HOST`, `WEB_PORT` | Where the web endpoint listens | `127.0.0.1`, `8080` |
 | `KNOWLEDGE_PATH` | Folder of the search index | `./data/knowledge` |
 | `DATABASE_PATH` | SQLite file with everything the app keeps | `./data/team.db` |
 
@@ -102,6 +116,7 @@ All of them are in `config/example.env`, and are read in `team_assistant/setting
 
 - The assistant sees only the recent part of a chat, plus its notes. A newcomer who is let in starts a new chat.
 - Nobody is written to first: a message waits until its reader writes something.
+- Two command lines running as the same person at the same time can lose one of the two turns from the chat. The Telegram bot and the web endpoint answer one person's messages one at a time.
 
 ## Sample data
 

@@ -32,7 +32,7 @@ def now() -> datetime:
 
 
 class Sender(BaseModel):
-    """Who a message came from: an ID that counts only inside its channel. Set by the channel's code."""
+    """Who a message came from: an ID that counts only inside its channel. The channel is set by its own code."""
 
     model_config = ConfigDict(frozen=True)
 
