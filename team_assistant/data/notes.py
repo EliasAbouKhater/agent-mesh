@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..text import one_line
+from . import audit, members
 from .db import change, check, insert, query
 from .records import Note
 
@@ -27,4 +28,5 @@ def append(handle: str, text: str) -> None:
     """Keep one fact. It is stored as one line, so it can never look like several notes."""
     draft = check(Note, id="", handle=handle, text=one_line(text))
     with change() as db:
-        insert(db, "notes", draft.model_dump(mode="json", exclude={"id"}))
+        number = insert(db, "notes", draft.model_dump(mode="json", exclude={"id"}))
+        audit.add(db, members.sender_in(db, handle), "update_own_memory", f"T{number}", "done")

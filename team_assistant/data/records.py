@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 Role = Literal["manager", "member"]
 Status = Literal["pending", "approved", "rejected"]
 Channel = Literal["cli", "telegram", "web"]
+AuditResult = Literal["prepared", "done", "refused", "not_allowed", "failed"]
 
 # Somebody's name in the team. One spelling only, and safe as a file name.
 HANDLE_PATTERN = r"^[a-z][a-z0-9_]{1,30}$"
@@ -116,3 +117,15 @@ class Notice(BaseModel):
     text: Filled
     created_at: datetime = Field(default_factory=now)
     delivered: bool = False
+
+
+class AuditEntry(BaseModel):
+    """One line of the audit log. The patterns leave no room for anybody's words."""
+
+    id: str  # L1, L2, ...
+    at: datetime = Field(default_factory=now)
+    by: Sender
+    handle: Annotated[str, StringConstraints(pattern=rf"{HANDLE_PATTERN}|^$")]  # empty for a newcomer
+    action: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,40}$")]
+    item_id: Annotated[str, StringConstraints(pattern=rf"^[A-Z][0-9]{{1,18}}$|{HANDLE_PATTERN}|^$")] = ""
+    result: AuditResult

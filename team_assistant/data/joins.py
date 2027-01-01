@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from . import members, outbox
+from . import audit, members, outbox
 from .db import Refused, change, check, insert, mark_decided, nest_sender, query, undecided_row
 from .records import HANDLE_PATTERN, JoinRequest, Member, Sender, canonical_handle
 
@@ -38,6 +38,7 @@ def ask(sender: Sender, handle: str, display_name: str, reason: str) -> JoinRequ
         draft = check(JoinRequest, id="", handle=handle, display_name=display_name, sender=sender, reason=reason)
         row = draft.model_dump(mode="json", exclude={"id", "sender"})
         number = insert(db, "join_requests", {**row, **sender.model_dump()})
+        audit.add(db, sender, "request_join", f"J{number}", "done")
     return draft.model_copy(update={"id": f"J{number}"})
 
 

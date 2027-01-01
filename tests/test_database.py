@@ -13,7 +13,7 @@ from team_assistant.data.db import Refused
 from team_assistant.data.records import Member
 from tests.conftest import decided, person
 
-TABLES = ("members", "join_requests", "contributions", "escalations", "notes", "outbox", "actions")
+TABLES = ("members", "join_requests", "contributions", "escalations", "notes", "outbox", "actions", "audit")
 
 
 def everything_stored() -> list[list[tuple]]:

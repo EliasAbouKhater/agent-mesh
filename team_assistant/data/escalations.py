@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import outbox
+from . import audit, members, outbox
 from .db import Refused, change, check, insert, query
 from .records import Escalation, Sender
 
@@ -33,4 +33,5 @@ def send(from_handle: str, message: str) -> Escalation:
         for manager in managers:
             text = f"Escalation {escalation.id} from {from_handle}: {escalation.message}"
             outbox.put(db, check(Sender, **dict(manager)), text)
+        audit.add(db, members.sender_in(db, from_handle), "escalate", escalation.id, "done")
     return escalation

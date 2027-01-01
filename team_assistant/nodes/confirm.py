@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Command
 
 from .. import approvals
-from ..data import actions
+from ..data import actions, audit
 from ..data.db import Refused
 from ..state import TeamState
 
@@ -27,6 +27,7 @@ def confirm(state: TeamState) -> Command[Literal["agent_turn", "__end__"]]:
         return _answered(state, said.group(1).upper())
     waiting = actions.waiting(state.sender)
     if said and waiting:
+        audit.record(state.sender, "confirm", waiting.id, "refused")
         reply = f"Nothing was done yet: a yes counts only with the ID, as `yes {waiting.id}`."
         return Command(goto="__end__", update={"reply": reply})
     actions.drop(state.sender)
@@ -41,5 +42,6 @@ def _answered(state: TeamState, action_id: str) -> Command[Literal["agent_turn",
     except Refused as reason:
         reply = f"Nothing was done: {reason}."
         saved = f"Nothing was done for {action_id}."
+        audit.record(state.sender, "confirm", action_id, "refused")
     messages = [HumanMessage(content=state.incoming_text), AIMessage(content=saved)]
     return Command(goto="__end__", update={"reply": reply, "messages": messages})

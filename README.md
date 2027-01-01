@@ -40,7 +40,7 @@ The role decides which tools the model is offered, and is looked up again when a
 |---|---|
 | Newcomer | `request_join` |
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
-| Manager | all member tools, plus the lists for join requests and contributions, `list_escalations` and `inspect_member`, and the tools that prepare a decision or a `broadcast` |
+| Manager | all member tools, plus the lists for join requests and contributions, `list_escalations`, `inspect_member` and `list_audit_log`, and the tools that prepare a decision or a `broadcast` |
 
 Every person has their own saved chat on each channel, so it goes on after a restart and nobody sees another's. The model sees the recent turns up to a set limit, always whole ones. One message can use only a limited number of tool calls; after that the assistant says so and stops.
 
@@ -56,6 +56,12 @@ Reply `yes A1` within 10 minutes to do it. It is dropped when you write about so
 ```
 
 The answer `yes A1` is read by code before any model sees it (`team_assistant/nodes/confirm.py`). It counts only from the manager it was shown to, for that ID, in time, and while the item is still what was shown. Preparing something else drops what waited.
+
+### The audit log
+
+Every change goes into a log: who, through which channel, did what to which ID, when, and how it ended. So do prepared actions, a look at a member's notes, and every call or yes that was refused or failed (`team_assistant/data/audit.py`). What was done is written in the same transaction as the thing itself, so there is no change without its entry. It holds no message text, only names, IDs and results. Plain searches and lists are not in it, nor are calls the app never ran because the message was over its limit, nor people added with `--seed`.
+
+The app only adds to the log, and the database refuses to change or delete an entry. Somebody who can edit the database file can still get around that. The manager asks their assistant for the last entries.
 
 ### Text that is only data
 

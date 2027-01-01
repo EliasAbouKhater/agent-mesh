@@ -1,4 +1,4 @@
-"""Manager-only tools: list what waits, prepare decisions and broadcasts, read escalations and a member's notes.
+"""Manager-only tools: list what waits, prepare decisions and broadcasts, read escalations, notes and the audit log.
 
 A tool here never decides or broadcasts. It prepares that, and the manager's own yes does it (`approvals.py`).
 """
@@ -8,9 +8,11 @@ from __future__ import annotations
 from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
+from pydantic import Field
 
 from .. import approvals
-from ..data import contributions, escalations, joins, members, notes
+from ..data import audit, contributions, escalations, joins, members, notes
+from ..data.db import Refused
 from ..state import Caller
 from ..text import as_entry, one_line
 
@@ -95,10 +97,22 @@ def broadcast(message: str, caller: Me) -> str:
 
 
 @tool
-def inspect_member(handle: str) -> str:
+def inspect_member(handle: str, caller: Me) -> str:
     """Read the notes a member's assistant keeps about them, when you need the context."""
     m = members.by_handle(handle)
     if not m:
-        return f"No member '{handle}'."
+        raise Refused(f"there is no member '{handle}'")
+    audit.record(caller.sender, "inspect_member", m.handle, "done")
     kept = notes.read(m.handle) or "(empty)"
     return f"Member {m.handle} ({one_line(m.display_name)}, joined {m.joined_at:%Y-%m-%d}):\n\n{kept}"
+
+
+@tool
+def list_audit_log(count: Annotated[int, Field(ge=1, le=100)] = 20) -> str:
+    """Show the last entries of the audit log, oldest first: who did what to which ID, when, and how it ended."""
+    lines = [
+        f"- {e.id} {e.at:%Y-%m-%d %H:%M} UTC, {e.handle or 'newcomer'} ({e.by.channel} {one_line(e.by.sender_id)}): "
+        f"{e.action} {e.item_id or '-'}: {e.result}"
+        for e in audit.last(count)
+    ]
+    return "\n".join(lines) or "The audit log is empty."

@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 
-from .data import actions, contributions, joins, members, outbox
+from .data import actions, audit, contributions, joins, members, outbox
 from .data.db import Refused, change, check
 from .data.records import Action, Contribution, JoinRequest, Sender
 from .text import as_entry, one_line
@@ -54,7 +54,10 @@ def prepare(sender: Sender, kind: str, item_id: str = "", text: str = "") -> Act
     """Put an action before the manager. It replaces the one that waited."""
     with change() as db:
         item_id, shown = _shown(db, kind, item_id, text)
-        return actions.put(db, check(Action, id="", by=sender, kind=kind, item_id=item_id, text=text, shown=shown))
+        draft = check(Action, id="", by=sender, kind=kind, item_id=item_id, text=text, shown=shown)
+        action = actions.put(db, draft)
+        audit.add(db, sender, kind, item_id or action.id, "prepared")
+        return action
 
 
 def question(action: Action) -> str:
@@ -75,6 +78,7 @@ def confirm(sender: Sender, action_id: str) -> str:
             if _shown(db, action.kind, action.item_id, action.text)[1] != action.shown:
                 raise Refused(f"{action.item_id} changed after it was shown")
             result, approved = _carry_out(db, action)
+            audit.add(db, sender, action.kind, action.item_id or action.id, "done")
     except Refused:
         if action:  # it can't be done as shown, so it stops waiting
             actions.drop(sender)

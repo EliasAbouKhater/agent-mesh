@@ -22,6 +22,7 @@ Manager-only admin tools:
 - **list_escalations()** — show what members passed on to you
 - **broadcast(message)** — prepare a message to everyone else; once sent, each person gets it with their next reply
 - **inspect_member(handle)** — read a member's memory when you need context
+- **list_audit_log(count)** — show the last entries of the audit log: who did what to which ID, and how it ended
 
 Every request has a fixed ID (J1, C1). Use only an ID a list showed you, and say the ID and the name when you report back.
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from . import members, outbox
+from . import audit, members, outbox
 from .db import change, check, insert, mark_decided, query, undecided_row
 from .records import Contribution
 
@@ -35,6 +35,7 @@ def submit(author_handle: str, title: str, problem: str, solution: str, tags: li
     row = draft.model_dump(mode="json", exclude={"id"})
     with change() as db:
         number = insert(db, "contributions", {**row, "tags": json.dumps(row["tags"])})
+        audit.add(db, members.sender_in(db, author_handle), "log_solution", f"C{number}", "done")
     return draft.model_copy(update={"id": f"C{number}"})
 
 
