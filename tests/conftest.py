@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from team_assistant.channels.telegram_bot import on_message
 from team_assistant.data import members, outbox
 from team_assistant.data.records import Member, Sender
 from team_assistant.graph import invoke
 from team_assistant.knowledge import index
 from team_assistant.nodes import agent_turn
-from team_assistant.telegram_gateway import on_message
 from team_assistant.tools import client
 from team_assistant.tools.server import mcp
 from tests.fake_model import FakeModel
@@ -51,7 +51,7 @@ def server_in_process(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
     """No key: the agent runs in offline mode unless a test sets up its own fake."""
-    for name in ("LLM_API_KEY", "TELEGRAM_BOT_TOKEN"):
+    for name in ("LLM_API_KEY", "TELEGRAM_BOT_TOKEN", "WEB_API_KEY", "WEB_HOST", "WEB_PORT"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -95,6 +95,15 @@ def play(script_model):
     return run
 
 
+def telegram_update(user_id: int, text: str, reply_text, chat: str = "private"):
+    """What Telegram hands the bot for one message, as far as the bot reads it."""
+    return SimpleNamespace(
+        message=SimpleNamespace(text=text, reply_text=reply_text),
+        effective_user=SimpleNamespace(id=user_id),
+        effective_chat=SimpleNamespace(type=chat),
+    )
+
+
 @pytest.fixture
 def telegram(script_model):
     """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
@@ -108,10 +117,7 @@ def telegram(script_model):
                 raise ConnectionError("Telegram is not there")
             sent.append(text)
 
-        update = SimpleNamespace(
-            message=SimpleNamespace(text="hello", reply_text=reply_text), effective_user=SimpleNamespace(id=user_id)
-        )
-        asyncio.run(on_message(update, None))
+        asyncio.run(on_message(telegram_update(user_id, "hello", reply_text), None))
         model.parts, model.reply = sent, "".join(sent)
         return model
 

@@ -30,6 +30,24 @@ def telegram_bot_token() -> str:
     return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
 
+def web_api_key() -> str:
+    """Key a caller of the web channel must send; without one that channel does not start."""
+    return os.environ.get("WEB_API_KEY", "").strip()
+
+
+def web_host() -> str:
+    """Address the web channel listens on; only this computer unless set."""
+    return os.environ.get("WEB_HOST", "").strip() or "127.0.0.1"
+
+
+def web_port() -> int:
+    """Port of the web channel."""
+    value = os.environ.get("WEB_PORT", "").strip() or "8080"
+    if not value.isdecimal():
+        raise ValueError(f"WEB_PORT must be a number, not {value!r}")
+    return int(value)
+
+
 def knowledge_path() -> Path:
     """Folder of the search index over the handbook and the approved solutions."""
     return Path(os.environ.get("KNOWLEDGE_PATH", "").strip() or "./data/knowledge")

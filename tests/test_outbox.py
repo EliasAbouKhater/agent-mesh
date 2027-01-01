@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from team_assistant import cli_demo
+from team_assistant.channels import cli
+from team_assistant.channels.telegram_bot import MORE
 from team_assistant.data import contributions
-from team_assistant.telegram_gateway import MORE
 from tests.conftest import person
 
 SOLUTION = {"title": "Projector", "problem": "no picture", "solution": "HDMI 2"}
@@ -128,7 +128,7 @@ def test_two_people_do_not_get_each_others_messages(team, play):
 def test_the_command_line_shows_a_message_once(team, play, script_model, capsys):
     play("boss", [("broadcast", {"message": "Office closed"})], "ok")
     script_model("first", "second")
-    cli_demo.answer(person("alice"), "hi")
+    cli.answer(person("alice"), "hi")
     assert "Office closed" in capsys.readouterr().out
-    cli_demo.answer(person("alice"), "hi")
+    cli.answer(person("alice"), "hi")
     assert capsys.readouterr().out == "second\n"
