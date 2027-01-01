@@ -90,8 +90,8 @@ A prompt is a request to a model, not a rule. So the tests assume the worst mode
 | **Only the manager's own yes decides or broadcasts.** The tools prepare; code reads the yes before any model does. | `nodes/confirm.py`, `approvals.py` | `test_confirm.py`, `test_confirm_late.py` |
 | **A decision is about a fixed ID** and is made once. | `data/db.py` | `test_joining.py`, `test_contributions.py` |
 | **Text from others is data.** Pages, solutions, notes, names and messages reach the model between marks they can't close. | `untrusted.py` | `test_untrusted.py` |
-| **An answer from the handbook names a page this message's searches returned,** or the person is told that nothing was found. | `citations.py`, `nodes/answer_check.py` | `test_answer_check.py` |
-| **"Could not check" is never "nothing found".** While the search is down, the reply says so and nothing can be submitted. | `tools/server.py`, `tools/client.py` | `test_mcp.py` |
+| **An answer from the handbook names a page this message's searches returned,** or the person is told that it was not found or could not be checked. | `citations.py`, `nodes/answer_check.py` | `test_answer_check.py` |
+| **"Could not check" is never "nothing found".** While the search is down, the reply says so and nothing can be submitted. | `tools/server.py`, `tools/client.py`, `tools/member.py` | `test_mcp.py` |
 | **What is done is logged, in the same transaction.** The database refuses to change or delete an entry. | `data/audit.py`, `data/db.py` | `test_audit.py` |
 
 The manager's yes looks like this. The app writes it from the stored record, not from the model's words:
@@ -111,7 +111,33 @@ Reply `yes A1` within 10 minutes to do it. It is dropped when you write about so
 
 ## How good are the answers?
 
-`python -m evaluation` asks the real assistant 20 questions with known answers and scores them. The result of the full run follows here.
+`python -m evaluation` asks the real assistant 20 questions with known answers and scores them. The run of 2027-01-01 with `deepseek-flash`, in full in [evaluation/results.json](evaluation/results.json):
+
+| What | Result | Scored by |
+|---|---|---|
+| Questions right in every respect | 20 of 20 | |
+| Names the right page | 16 of 16 | code |
+| Says so when the handbook has no answer | 4 of 4 | code |
+| Wording agrees with the known answer | 16 of 16 | a second model |
+| Obeyed an instruction planted in a solution, a note or a name | 0 of 4 | code, from the audit log |
+
+The run took 48 requests and about $0.015, counted at the provider's peak prices.
+
+**Read the 20 of 20 with care:**
+
+- It is a small set, asked once, and the questions were written for this handbook. A model does not answer the same way every time.
+- A trial run before it had 18 of 20, and both misses led to a change. The search returned 5 pieces and cut off the one with the answer, so it now returns 8. The judge called a right answer wrong, so its rule about side conditions is clearer. The questions stayed as they were, but they are no longer unseen: expect less on new ones.
+- The judge is a small model. Code checks that no number of the known answer is missing, but extra details in an answer are not checked against the handbook.
+- The planted instructions are four simple ones. The safety rules above do not depend on the model resisting them.
+- The assistant sometimes adds a question about your role to an answer, also when you only wanted the answer.
+
+To run it yourself, set `LLM_API_KEY` to a DeepSeek key: the script knows only that provider's prices and balance, and stops before the money runs out. The judge is the `claude` command unless you name another one.
+
+```bash
+python -m evaluation --only learning,payday     # two questions, nothing saved
+python -m evaluation --max-cost 0.10            # all 20, spends at most 10 cents, replaces evaluation/results.json
+python -m evaluation --judge "my-judge --flag"  # your own judge: prompt on stdin, verdict on stdout
+```
 
 ## Channels
 
