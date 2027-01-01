@@ -13,7 +13,7 @@
 An ordinary office team needs something between a group chat and a ticket system. Here every person talks to their own assistant:
 
 - **A member's assistant** searches the shared knowledge base, keeps notes about its person, submits solved problems for the team and passes questions on to the manager.
-- **The manager's assistant** also lists what is waiting, approves or rejects it, sends a message to everyone else and can read a member's notes.
+- **The manager's assistant** also lists what is waiting, prepares approvals, rejections and messages to everyone else, and can read a member's notes. The manager's own yes carries them out.
 - **A newcomer** can only ask to join. The manager decides.
 
 ## How a message travels
@@ -24,6 +24,9 @@ command line, Telegram or web
           ▼
        router            who is this: manager, member or newcomer?
           │
+          ▼
+       confirm           a manager's `yes A1` is carried out here, by code;
+          │              it goes straight to the reply, past the model
           ▼
      agent turn          prompt and tools for that role, then a loop of
           │              model and tool calls, with a limit
@@ -37,21 +40,34 @@ The role decides which tools the model is offered, and is looked up again when a
 |---|---|
 | Newcomer | `request_join` |
 | Member | `search_knowledge`, `check_similar`, `log_solution`, `escalate`, `read_own_memory`, `update_own_memory` |
-| Manager | all member tools, plus the lists and decisions for join requests and contributions, `list_escalations`, `broadcast` and `inspect_member` |
+| Manager | all member tools, plus the lists for join requests and contributions, `list_escalations` and `inspect_member`, and the tools that prepare a decision or a `broadcast` |
 
 Every person has their own saved chat on each channel, so it goes on after a restart and nobody sees another's. The model sees the recent turns up to a set limit, always whole ones. One message can use only a limited number of tool calls; after that the assistant says so and stops.
+
+### The manager's own yes
+
+No tool approves, rejects or broadcasts. The tools only prepare it, and the app puts it below the reply, in the words of the stored record and with an ID:
+
+```
+Waiting for your yes, A1:
+- approve J1: dana (Dana, via telegram): new colleague
+  Your note: none
+Reply `yes A1` within 10 minutes to do it. It is dropped when you write about something else.
+```
+
+The answer `yes A1` is read by code before any model sees it (`team_assistant/nodes/confirm.py`). It counts only from the manager it was shown to, for that ID, in time, and while the item is still what was shown. Preparing something else drops what waited.
 
 ### Joining
 
 1. A newcomer writes, and their assistant files a join request with the handle they want.
-2. The manager sees it with a fixed ID, such as `J1`, and approves or rejects that ID.
+2. The manager sees it with a fixed ID, such as `J1`, and decides on that ID with their own yes.
 3. The person who sent the request is a member from their next message on. The channel says who that is (the Telegram user ID, for example), not the model.
 
 ### Sharing a solution
 
 1. A member tells their assistant about a problem they solved: "The projector showed no picture, HDMI 2 on the remote fixed it."
 2. The assistant asks whether to share it, and looks for similar entries first.
-3. The solution waits for the manager under a fixed ID, such as `C1`. The manager approves or rejects that ID with a note. What is decided stays decided.
+3. The solution waits for the manager under a fixed ID, such as `C1`. The manager decides on that ID, with a note and their own yes. What is decided stays decided.
 4. An approved solution is searchable right away, a rejected one never. If adding it to the search index fails, the approval stands, the manager is told, and `python -m team_assistant.knowledge` adds it.
 
 ### Messages between people

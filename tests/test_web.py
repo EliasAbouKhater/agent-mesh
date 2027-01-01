@@ -50,9 +50,9 @@ def web_person(name: str) -> Sender:
 
 
 def test_the_shared_chat_over_http(post, script_model):
-    def turn(name: str, *script):
+    def turn(name: str, *script, text: str = "hello"):
         model = script_model(*script)
-        status, answer = post({"sender_id": name, "text": "hello"})
+        status, answer = post({"sender_id": name, "text": text})
         assert status == 200
         model.reply = answer["reply"]
         assert model.script == [], "the script was not played to its end"

@@ -11,9 +11,9 @@ from team_assistant import settings
 from team_assistant.data import contributions, escalations, joins, members, notes, outbox
 from team_assistant.data.db import Refused
 from team_assistant.data.records import Member
-from tests.conftest import person
+from tests.conftest import decided, person
 
-TABLES = ("members", "join_requests", "contributions", "escalations", "notes", "outbox")
+TABLES = ("members", "join_requests", "contributions", "escalations", "notes", "outbox", "actions")
 
 
 def everything_stored() -> list[list[tuple]]:
@@ -85,7 +85,7 @@ def test_two_writers_on_one_item_one_wins(team, monkeypatch, module, make):
 
     def decide(name: str, approve: bool) -> None:
         try:
-            outcomes[name] = module.decide(item, approve=approve).status
+            outcomes[name] = decided(module, item, approve).status
         except Exception as error:
             outcomes[name] = f"{type(error).__name__}: {error}"
 

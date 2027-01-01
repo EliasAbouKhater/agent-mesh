@@ -7,13 +7,14 @@ from chromadb.api.models.Collection import Collection
 
 from team_assistant.data import contributions
 from team_assistant.knowledge import index, search, store
+from tests.conftest import decided
 from tests.test_knowledge import content
 
 
 def approve(title: str) -> None:
     """A solution the manager approves and the app indexes."""
     submitted = contributions.submit("alice", title, "No picture", "Use HDMI 2", [])
-    index.add_solution(contributions.decide(submitted.id, approve=True))
+    index.add_solution(decided(contributions, submitted.id, approve=True))
 
 
 def failing_writes(monkeypatch) -> None:
@@ -70,7 +71,7 @@ def test_a_rebuild_whose_write_fails_keeps_the_old_solutions(team, monkeypatch):
 
 
 def test_a_first_build_whose_write_fails_is_not_a_no_match(team, tmp_path, monkeypatch):
-    contributions.decide(contributions.submit("alice", "Projector", "No picture", "Use HDMI 2", []).id, approve=True)
+    decided(contributions, contributions.submit("alice", "Projector", "No picture", "Use HDMI 2", []).id, approve=True)
     monkeypatch.setenv("KNOWLEDGE_PATH", str(tmp_path / "first"))
     failing_writes(monkeypatch)
     with pytest.raises(OSError):

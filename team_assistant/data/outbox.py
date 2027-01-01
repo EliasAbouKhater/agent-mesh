@@ -38,12 +38,11 @@ def mark_delivered(notice_ids: list[str]) -> None:
         db.executemany("UPDATE outbox SET delivered = 1 WHERE n = ?", [(int(i.removeprefix("N")),) for i in notice_ids])
 
 
-def send_to_team(from_handle: str, text: str) -> int:
-    """A message to everyone but its sender; gives the number of people."""
-    with change() as db:
-        others = db.execute("SELECT channel, sender_id FROM members WHERE handle != ?", (from_handle,)).fetchall()
-        if not others:
-            raise Refused("there is nobody else in the team")
-        for row in others:
-            put(db, check(Sender, **dict(row)), f"To the team, from {from_handle}: {text}")
+def send_to_team(db: sqlite3.Connection, from_handle: str, text: str) -> int:
+    """A message to everyone but its sender, inside a change that is already open; gives the number of people."""
+    others = db.execute("SELECT channel, sender_id FROM members WHERE handle != ?", (from_handle,)).fetchall()
+    if not others:
+        raise Refused("there is nobody else in the team")
+    for row in others:
+        put(db, check(Sender, **dict(row)), f"To the team, from {from_handle}: {text}")
     return len(others)

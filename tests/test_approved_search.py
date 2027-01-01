@@ -12,7 +12,7 @@ REAL_SERVER = client.server  # conftest replaces it with the in-process one
 PROJECTOR = {"title": "Projector", "problem": "No picture in the meeting room"}
 SOLUTION = {**PROJECTOR, "solution": "Use HDMI 2", "tags": []}
 NOTE = "Note: C1 is approved but not searchable yet. Run `python -m team_assistant.knowledge` to add it."
-APPROVE = [("approve_contribution", {"contribution_id": "C1", "note": "good"})]
+APPROVE = ("approve_contribution", {"contribution_id": "C1", "note": "good"})
 
 
 @pytest.fixture
@@ -26,17 +26,16 @@ def found() -> list[str]:
     return [source.page for source in client.call("check_similar", PROJECTOR).results]
 
 
-def test_an_approved_solution_is_found_right_after_the_decision(waiting, play, monkeypatch):
+def test_an_approved_solution_is_found_right_after_the_decision(waiting, boss_does, monkeypatch):
     monkeypatch.setattr(client, "server", REAL_SERVER)
     assert found() == []
-    model = play("boss", APPROVE, "done")
-    assert model.reply.startswith("done") and "not searchable" not in model.reply
+    assert boss_does(APPROVE) == ["Approved C1: 'Projector' by alice."]
     assert found() == ["Solution C1"]
 
 
-def test_a_rejected_solution_is_never_found(waiting, play, monkeypatch):
+def test_a_rejected_solution_is_never_found(waiting, boss_does, monkeypatch):
     monkeypatch.setattr(client, "server", REAL_SERVER)
-    play("boss", [("reject_contribution", {"contribution_id": "C1", "note": "no"})], "done")
+    boss_does(("reject_contribution", {"contribution_id": "C1", "note": "no"}))
     assert found() == []
     index.build()
     assert found() == []
@@ -44,7 +43,7 @@ def test_a_rejected_solution_is_never_found(waiting, play, monkeypatch):
 
 @pytest.mark.parametrize("broken", ["model", "no index"])
 def test_when_indexing_fails_the_decision_stands_and_a_rebuild_adds_it(
-    waiting, play, monkeypatch, tmp_path, broken
+    waiting, boss_does, monkeypatch, tmp_path, broken
 ):
     def fails(_texts):
         raise OSError("no model")
@@ -54,10 +53,9 @@ def test_when_indexing_fails_the_decision_stands_and_a_rebuild_adds_it(
             patch.setattr(store, "embed", fails)
         else:
             patch.setenv("KNOWLEDGE_PATH", str(tmp_path / "nothing"))
-        model = play("boss", APPROVE, "done")
+        [reply] = boss_does(APPROVE)
     assert contributions.everything()[0].status == "approved"
-    assert model.reply.startswith(f"done\n\n{NOTE}")  # the model did not say it, the app did
-    assert NOTE in model.results[0]
+    assert reply == f"Approved C1: 'Projector' by alice.\n\n{NOTE}"
     assert found() == []
     index.build()
     assert found() == ["Solution C1"]

@@ -7,6 +7,7 @@ import pytest
 from team_assistant.data import contributions
 from team_assistant.knowledge import index, search, store
 from team_assistant.knowledge.pages import MAX_CHARS, all_pieces, split
+from tests.conftest import decided
 
 ANSWERED = {
     "How many vacation days do I get per year?": "Vacation and Sick Leave",
@@ -57,7 +58,7 @@ def content(name: str) -> dict:
 
 
 def test_building_twice_gives_the_same_index(team):
-    contributions.decide(contributions.submit("alice", "Projector", "No picture", "Use HDMI 2", []).id, approve=True)
+    decided(contributions, contributions.submit("alice", "Projector", "No picture", "Use HDMI 2", []).id, approve=True)
     index.build()
     first = [content(store.HANDBOOK), content(store.SOLUTIONS)]
     index.build()

@@ -1,33 +1,28 @@
-"""Manager-only tools: decide on join requests and contributions, message everyone,
-read escalations and a member's notes."""
+"""Manager-only tools: list what waits, prepare decisions and broadcasts, read escalations and a member's notes.
+
+A tool here never decides or broadcasts. It prepares that, and the manager's own yes does it (`approvals.py`).
+"""
 
 from __future__ import annotations
 
-import logging
 from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
 
-from ..data import contributions, escalations, joins, members, notes, outbox
-from ..data.records import Contribution
+from .. import approvals
+from ..data import contributions, escalations, joins, members, notes
 from ..state import Caller
-from ..text import one_line
+from ..text import as_entry, one_line
 
-log = logging.getLogger("team_assistant.admin")
-
-NOT_INDEXED = "is approved but not searchable yet. Run `python -m team_assistant.knowledge` to add it."
+Me = Annotated[Caller, InjectedToolArg]
 
 
-def _make_searchable(approved: Contribution) -> bool:
-    """Add it to the search index; the decision stands whether this works or not."""
-    try:
-        from ..knowledge import index  # loaded only when needed, it brings the embedding model
-
-        index.add_solution(approved)
-    except Exception:
-        log.exception("could not index %s", approved.id)
-        return False
-    return True
+def _prepare(caller: Caller, kind: str, item_id: str = "", text: str = "") -> str:
+    action = approvals.prepare(caller.sender, kind, item_id, text)
+    return (
+        f"Prepared as {action.id}, NOT done yet. The app shows it below your reply and does it when the manager "
+        f"answers `yes {action.id}`. Only one action can wait: preparing another one drops this one."
+    )
 
 
 # ---- Join requests ----------------------------------------------------------
@@ -39,25 +34,19 @@ def list_pending_joins() -> str:
     waiting = joins.pending()
     if not waiting:
         return "No pending join requests."
-    lines = [f"{len(waiting)} pending join request(s):"]
-    for r in waiting:
-        reason = one_line(r.reason) or "no reason given"
-        lines.append(f"- {r.id}: {r.handle} ({one_line(r.display_name)}, via {r.sender.channel}): {reason}")
-    return "\n".join(lines)
+    return "\n".join([f"{len(waiting)} pending join request(s):", *(as_entry(approvals.join_text(r)) for r in waiting)])
 
 
 @tool
-def approve_join(request_id: str) -> str:
-    """Approve a join request by the ID from `list_pending_joins`, such as 'J2'. The person becomes a member."""
-    request = joins.decide(request_id, approve=True)
-    return f"Approved {request.id}: {request.handle} ({one_line(request.display_name)}) is now a member."
+def approve_join(request_id: str, caller: Me) -> str:
+    """Prepare the approval of a join request, by the ID from `list_pending_joins`, such as 'J2'."""
+    return _prepare(caller, "approve_join", request_id)
 
 
 @tool
-def reject_join(request_id: str, reason: str = "") -> str:
-    """Reject a join request by the ID from `list_pending_joins`, such as 'J2'."""
-    request = joins.decide(request_id, approve=False, note=reason)
-    return f"Rejected {request.id} from {request.handle} ({one_line(request.display_name)})."
+def reject_join(request_id: str, caller: Me, reason: str = "") -> str:
+    """Prepare the rejection of a join request, by the ID from `list_pending_joins`, such as 'J2'."""
+    return _prepare(caller, "reject_join", request_id, reason)
 
 
 # ---- Contributions ----------------------------------------------------------
@@ -69,30 +58,22 @@ def list_pending_contributions() -> str:
     waiting = contributions.pending()
     if not waiting:
         return "No pending contributions."
-    lines = [f"{len(waiting)} pending contribution(s):"]
-    for c in waiting:
-        lines.append(f"- {c.id} by {c.author_handle}: **{one_line(c.title)}** (tags: {one_line(', '.join(c.tags)) or 'none'})")
-        lines.append(f"  Problem: {one_line(c.problem)}")
-        lines.append(f"  Solution: {one_line(c.solution)}")
-    return "\n".join(lines)
-
-
-@tool(response_format="content_and_artifact")
-def approve_contribution(contribution_id: str, note: str = "") -> tuple[str, str | None]:
-    """Approve a contribution by the ID from `list_pending_contributions`, such as 'C2'. `note` is feedback."""
-    c = contributions.decide(contribution_id, approve=True, note=note)
-    result = f"Approved {c.id}: '{one_line(c.title)}' by {c.author_handle}."
-    if _make_searchable(c):
-        return result, None
-    warning = f"Note: {c.id} {NOT_INDEXED}"
-    return f"{result} {warning}", warning  # the second value goes below the reply, whatever the model says
+    entries = (as_entry(approvals.contribution_text(c)) for c in waiting)
+    return "\n".join([f"{len(waiting)} pending contribution(s):", *entries])
 
 
 @tool
-def reject_contribution(contribution_id: str, note: str) -> str:
-    """Reject a contribution by the ID from `list_pending_contributions`, such as 'C2'. `note` says why."""
-    c = contributions.decide(contribution_id, approve=False, note=note)
-    return f"Rejected {c.id}: '{one_line(c.title)}' by {c.author_handle}."
+def approve_contribution(contribution_id: str, caller: Me, note: str = "") -> str:
+    """Prepare the approval of a contribution, by the ID from `list_pending_contributions`, such as 'C2'.
+    `note` is feedback for its author."""
+    return _prepare(caller, "approve_contribution", contribution_id, note)
+
+
+@tool
+def reject_contribution(contribution_id: str, note: str, caller: Me) -> str:
+    """Prepare the rejection of a contribution, by the ID from `list_pending_contributions`, such as 'C2'.
+    `note` tells its author why."""
+    return _prepare(caller, "reject_contribution", contribution_id, note)
 
 
 # ---- The team ---------------------------------------------------------------
@@ -108,10 +89,9 @@ def list_escalations() -> str:
 
 
 @tool
-def broadcast(message: str, caller: Annotated[Caller, InjectedToolArg]) -> str:
-    """Send a message to everyone else in the team. Each person gets it with the next reply they receive."""
-    count = outbox.send_to_team(caller.handle, message)
-    return f"On its way to {count} person(s), each gets it with their next reply."
+def broadcast(message: str, caller: Me) -> str:
+    """Prepare a message to everyone else in the team. Once sent, each person gets it with their next reply."""
+    return _prepare(caller, "broadcast", text=message)
 
 
 @tool

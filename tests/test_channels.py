@@ -13,9 +13,9 @@ from tests.conftest import person
 def command_line(script_model, capsys):
     """One message through the real command line: `--as name --once text`."""
 
-    def turn(name: str, *script):
+    def turn(name: str, *script, text: str = "hello"):
         model = script_model(*script)
-        assert cli.main(["--as", name, "--once", "hello"]) == 0
+        assert cli.main(["--as", name, "--once", text]) == 0
         model.reply = capsys.readouterr().out.removesuffix("\n")
         assert model.script == [], "the script was not played to its end"
         return model
@@ -32,8 +32,8 @@ def test_a_sender_without_an_id_is_refused(capsys):
     assert "sender_id" in capsys.readouterr().err
 
 
-def test_a_turn_that_fails_is_answered_and_keeps_the_waiting_messages(team, play, monkeypatch):
-    play("boss", [("broadcast", {"message": "Office closed"})], "ok")
+def test_a_turn_that_fails_is_answered_and_keeps_the_waiting_messages(team, play, monkeypatch, boss_does):
+    boss_does(("broadcast", {"message": "Office closed"}))
 
     def fails(_sender, _text):
         raise OSError("no model")

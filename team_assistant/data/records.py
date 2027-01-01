@@ -95,6 +95,19 @@ class Note(BaseModel):
     created_at: datetime = Field(default_factory=now)
 
 
+class Action(BaseModel):
+    """Something the manager's assistant prepared; it is done only when the manager says yes to its ID."""
+
+    id: str  # A1, A2, ...
+    by: Sender
+    kind: Literal["approve_join", "reject_join", "approve_contribution", "reject_contribution", "broadcast"]
+    item_id: str = ""  # J1 or C1; empty for a broadcast
+    text: str = ""  # the note, the reason or the message to the team
+    shown: Filled  # what the manager reads before saying yes
+    prepared_at: datetime = Field(default_factory=now)
+    status: Literal["waiting", "done", "dropped"] = "waiting"
+
+
 class Notice(BaseModel):
     """A message that waits for its reader."""
 

@@ -12,11 +12,11 @@ DANA = {"handle": "dana", "display_name": "Dana", "reason": "new colleague"}
 MEMBER_NAMES = {tool.name for tool in MEMBER_TOOLS} | {"search_knowledge", "check_similar"}  # the last from the server
 
 
-def test_telegram_user_asks_is_approved_and_is_a_member(team, play, telegram):
+def test_telegram_user_asks_is_approved_and_is_a_member(team, play, telegram, boss_does):
     assert set(telegram(77, [("request_join", DANA)], "ok").schemas) == {"request_join"}
     shown = play("boss", [("list_pending_joins", {})], "ok").results[0]
     assert "- J1: dana (Dana, via telegram): new colleague" in shown
-    play("boss", [("approve_join", {"request_id": "J1"})], "ok")
+    boss_does(("approve_join", {"request_id": "J1"}))
     assert set(telegram(77, "hi").schemas) == MEMBER_NAMES
     assert set(telegram(78, "hi").schemas) == {"request_join"}  # another Telegram user is still a newcomer
     assert set(play("77", "hi").schemas) == {"request_join"}  # the same ID on another channel too
@@ -43,33 +43,32 @@ def test_one_open_request_per_person_and_per_handle(team, telegram):
     assert len(joins.pending()) == 1
 
 
-def test_a_decided_request_cannot_be_decided_again(team, play, telegram):
+def test_a_decided_request_cannot_be_decided_again(team, play, telegram, boss_does):
     telegram(77, [("request_join", DANA)], "ok")
+    boss_does(("reject_join", {"request_id": "J1"}))
     model = play(
         "boss",
-        [("reject_join", {"request_id": "J1"})],
         [("approve_join", {"request_id": "J1"}), ("approve_join", {"request_id": "J9"})],
         "ok",
     )
-    assert "J1 was already rejected" in model.results[1]
-    assert "there is no J9" in model.results[2]
+    assert "J1 was already rejected" in model.results[0]
+    assert "there is no J9" in model.results[1]
     assert members.by_handle("dana") is None
 
 
-def test_the_id_shown_decides_that_request_after_others_were_decided(team, play, telegram):
+def test_the_id_shown_decides_that_request_after_others_were_decided(team, play, telegram, boss_does):
     for user_id, handle in ((77, "dana"), (78, "erin"), (79, "finn")):
         telegram(user_id, [("request_join", {**DANA, "handle": handle})], "ok")
-    play("boss", [("reject_join", {"request_id": "J1"})], "ok")
+    boss_does(("reject_join", {"request_id": "J1"}))
     assert "- J3: finn" in play("boss", [("list_pending_joins", {})], "ok").results[0]
-    play("boss", [("approve_join", {"request_id": "J3"})], "ok")
+    boss_does(("approve_join", {"request_id": "J3"}))
     assert members.by_handle("finn")
     assert [r.handle for r in joins.pending()] == ["erin"]
 
 
-def test_a_handle_taken_after_the_request_blocks_the_approval_and_changes_nothing(team, play, telegram):
+def test_a_handle_taken_after_the_request_blocks_the_approval_and_changes_nothing(team, play, telegram, boss_does):
     telegram(77, [("request_join", DANA)], "ok")
     members.add(members.by_handle("bob").model_copy(update={"handle": "dana", "sender": person("other dana")}))
-    model = play("boss", [("approve_join", {"request_id": "J1"})], "ok")
-    assert "taken" in model.results[0]
+    assert "taken" in boss_does(("approve_join", {"request_id": "J1"}))[0]
     assert [r.id for r in joins.pending()] == ["J1"]
     assert members.by_handle("dana").sender == person("other dana")

@@ -25,7 +25,7 @@ NO_PACKAGE = "import sys; sys.modules['telegram'] = sys.modules['telegram.ext'] 
 def test_the_shared_chat_on_telegram(telegram):
     shared_chat.run(
         lambda name: Sender(channel="telegram", sender_id=str(IDS[name])),
-        lambda name, *script: telegram(IDS[name], *script),
+        lambda name, *script, **message: telegram(IDS[name], *script, **message),
     )
 
 

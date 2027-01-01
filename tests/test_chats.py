@@ -56,9 +56,9 @@ def test_a_chat_belongs_to_one_channel_identity_and_one_member(team, echo, teleg
     assert chats.thread(person("a"), "b") != chats.thread(person('a", "b'), "")
 
 
-def test_joining_starts_a_new_chat(team, play, telegram):
+def test_joining_starts_a_new_chat(team, play, telegram, boss_does):
     telegram(77, [("request_join", {"handle": "dana", "display_name": "Dana"})], "asked")
-    play("boss", [("approve_join", {"request_id": "J1"})], "ok")
+    boss_does(("approve_join", {"request_id": "J1"}))
     shown = telegram(77, "welcome").seen[0]
     assert [m.type for m in shown] == ["system", "human"]
 

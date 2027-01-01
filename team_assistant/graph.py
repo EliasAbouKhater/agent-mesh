@@ -1,17 +1,19 @@
-"""The path of one message: START -> router -> agent_turn -> END, in the sender's saved chat.
+"""The path of one message: START -> router -> confirm -> agent_turn -> END, in the sender's saved chat.
 
-The router finds out who is asking, the agent turn picks the prompt and the tools for that role. What a tool
-may do is decided in the tools and the data layer, not here.
+The router finds out who is asking. A manager's yes to a prepared action ends at confirm, without a model. The
+agent turn picks the prompt and the tools for the role. What a tool may do is decided in the tools and the data
+layer, not here.
 """
 
 from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
-from . import chats
-from .data import members, outbox
+from . import approvals, chats
+from .data import actions, members, outbox
 from .data.records import Sender
 from .nodes.agent_turn import agent_turn
+from .nodes.confirm import confirm
 from .nodes.router import router
 from .state import Reply, TeamState
 from .text import as_entry
@@ -21,9 +23,10 @@ def build_workflow():
     """The nodes and the way between them."""
     workflow = StateGraph(TeamState)
     workflow.add_node("router", router)
+    workflow.add_node("confirm", confirm)  # names the next node itself
     workflow.add_node("agent_turn", agent_turn)
     workflow.add_edge(START, "router")
-    workflow.add_edge("router", "agent_turn")
+    workflow.add_edge("router", "confirm")
     workflow.add_edge("agent_turn", END)
     return workflow
 
@@ -44,8 +47,12 @@ def run_turn(sender: Sender, text: str) -> dict:
 
 
 def invoke(sender: Sender, text: str) -> Reply:
-    """Send one message, get the reply, with the messages from others that wait for this person below it."""
+    """Send one message, get the reply. Below it the app adds what waits for this person: an action that needs
+    their yes, and messages from others."""
     answer = run_turn(sender, text).get("reply", "")
+    waiting = actions.waiting(sender)
+    if waiting:
+        answer = f"{answer}\n\n{approvals.question(waiting)}"
     notices = outbox.waiting(sender)
     if notices:
         answer = "\n\n".join([answer, "Messages for you:", *(as_entry(notice.text) for notice in notices)])
