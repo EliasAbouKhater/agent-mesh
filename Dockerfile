@@ -10,6 +10,8 @@ COPY handbook ./handbook
 
 ENV PYTHONUNBUFFERED=1
 
-# Default: the Telegram bot. Override the command to use the command line instead:
+# The database and the search index live in /app/data: mount a volume there to keep them.
+# Default: bring the index up to date (the first time it downloads a small model), then run the Telegram bot.
+# Override the command to use the command line instead:
 #   docker run ... python -m team_assistant --seed
-CMD ["python", "-m", "team_assistant.channels.telegram_bot"]
+CMD ["sh", "-c", "python -m team_assistant.knowledge && exec python -m team_assistant.channels.telegram_bot"]

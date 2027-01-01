@@ -55,11 +55,11 @@ def _chosen(only: str | None) -> list[Question]:
     return [q for q in questions if q.id in wanted]
 
 
-def _balance_after() -> Decimal | None:
+def _balance_after() -> str:
     try:
-        return money.balance()
-    except money.NoMoney:
-        return None
+        return f"${money.balance()} (the provider may update it late)"
+    except money.NoMoney as problem:
+        return str(problem)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -90,11 +90,10 @@ def main(argv: list[str] | None = None) -> int:
 
     done = report.Report(
         date=f"{datetime.now(timezone.utc):%Y-%m-%d}", model=settings.llm_model(), judge=options.judge,
-        stopped=stopped, balance_before_usd=before, balance_after_usd=_balance_after(),
-        totals=report.totals(results, len(questions)), results=results,
+        stopped=stopped, totals=report.totals(results, len(questions)), results=results,
     )
     print(done.totals.model_dump_json(indent=2))
-    print(f"Balance now: ${done.balance_after_usd}")
+    print(f"Balance now: {_balance_after()}")
     out = options.out or (RESULTS if options.only is None else None)
     if out:
         report.save(done, out)

@@ -28,14 +28,12 @@ class Totals(BaseModel):
 
 
 class Report(BaseModel):
-    """What the file holds."""
+    """What the file holds. Not the balance of the account: that is only for the screen."""
 
     date: str
     model: str
     judge: str
     stopped: str  # why not every question was asked, empty when all were
-    balance_before_usd: Decimal
-    balance_after_usd: Decimal | None  # None: it could not be read; the provider may update it late
     totals: Totals
     results: list[Result]
 
