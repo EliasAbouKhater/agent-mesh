@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
+from typing import TypedDict
 
-from langchain_core.messages import ToolCall, ToolMessage
+from langchain_core.messages import BaseMessage, ToolCall, ToolMessage
 
 from ..data import audit, members
 from ..data.db import Refused
@@ -22,7 +24,7 @@ from . import KNOWN_NAMES, client, tools_for
 log = logging.getLogger("team_assistant.tools")
 
 
-# A tool message can carry a note as its artifact: the app puts it below the reply, the model may not say it.
+# The app puts this note below the reply, as the model may not say it.
 DOWN_NOTE = "Note: the knowledge search is down right now, so the knowledge base could not be checked."
 
 # The argument that names what a tool is about. Only an ID, or the handle of a member, goes into the audit log.
@@ -31,6 +33,25 @@ ITEM_FIELDS = {
     "approve_contribution": "contribution_id", "reject_contribution": "contribution_id",
     "inspect_member": "handle",
 }
+
+
+class Trace(TypedDict):
+    """What a call leaves for the app, as the artifact of its message; the model does not see it."""
+
+    tool: str
+    status: str  # of a search its own (found, not_found, unavailable), else how the call ended
+    pages: list[str]  # what a search returned
+    note: str  # for the person, empty for none
+
+
+def traces(messages: Iterable[BaseMessage]) -> list[Trace]:
+    """What the calls among these messages left; a call that was not run left nothing."""
+    return [m.artifact for m in messages if isinstance(m, ToolMessage) and m.artifact]
+
+
+def notes_left(messages: Iterable[BaseMessage]) -> list[str]:
+    """The notes for the person among them."""
+    return [trace["note"] for trace in traces(messages) if trace["note"]]
 
 
 def _log_not_done(call: ToolCall, sender: Sender, found: set[str] | None, result: AuditResult) -> None:
@@ -56,30 +77,31 @@ def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMess
     allowed = {tool.name: tool for tool in tools_for(member.role if member else "newcomer")}
     tool = allowed.get(call["name"])
     searching = tool is None and member is not None and (found is None or call["name"] in found)
-    note: str | None = None
+    note = status = ""
+    pages: list[str] = []
     ended: AuditResult = "done"  # what was done is logged where it is written
     try:
         if searching:
             answer = client.call(call["name"], call["args"])
             result = answer.model_dump_json()
-            note = DOWN_NOTE if answer.status == "unavailable" else None
+            status, pages = answer.status, [source.page for source in answer.results]
+            note = DOWN_NOTE if answer.status == "unavailable" else ""
         elif tool is None:
             result = f"'{call['name']}' is not allowed for this person. Nothing was done."
             ended = "not_allowed"
         else:
             caller = Caller(sender=sender, handle=member.handle if member else "")
             arguments: dict[str, object] = {**call["args"], "caller": caller}
-            # Invoked as a tool call, so a tool's note comes back with its result.
-            ran = tool.invoke({"type": "tool_call", "name": tool.name, "args": arguments, "id": str(call["id"])})
-            result, note = str(ran.content), ran.artifact
+            result = str(tool.invoke(arguments))
     except Refused as reason:
         ended = "refused"
         result = f"Refused, nothing was changed: {reason}."
-        note = DOWN_NOTE if isinstance(reason, client.SearchDown) else None
+        note = DOWN_NOTE if isinstance(reason, client.SearchDown) else ""
     except Exception as error:
         log.exception("tool %s failed", call["name"])
         ended = "failed"
         result = f"Tool error, it did not work: {error}"
     if ended != "done":
         _log_not_done(call, sender, found, ended)
-    return ToolMessage(content=as_data(call["name"], result), tool_call_id=call["id"], artifact=note)
+    left = Trace(tool=call["name"], status=status or ended, pages=pages, note=note)
+    return ToolMessage(content=as_data(call["name"], result), tool_call_id=call["id"], artifact=left)

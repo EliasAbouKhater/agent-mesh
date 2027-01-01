@@ -13,7 +13,7 @@ from tests.fake_model import EchoModel
 
 def test_what_a_chat_forgets_is_in_no_row_of_the_database(team, monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fake")
-    monkeypatch.setattr(agent_turn, "_build_llm", EchoModel)
+    monkeypatch.setattr(agent_turn, "build_llm", EchoModel)
     monkeypatch.setattr(chats, "MAX_HISTORY_MESSAGES", 2)
     invoke(person("bob"), "bob one")
     for text in ("the forgotten words", "two", "three", "four"):

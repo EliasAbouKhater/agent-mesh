@@ -9,5 +9,5 @@ from team_assistant.nodes import agent_turn
 from tests.fake_model import EchoModel
 
 if __name__ == "__main__":
-    agent_turn._build_llm = EchoModel
+    agent_turn.build_llm = EchoModel
     sys.exit(cli.main())

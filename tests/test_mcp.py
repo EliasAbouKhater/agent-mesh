@@ -68,8 +68,8 @@ def test_without_an_index_nothing_is_submitted_and_the_reply_says_why(team, play
 
 
 def test_a_working_search_adds_no_note(team, play):
-    model = play("alice", EVERY_SEARCH, "done")
-    assert model.reply == "done"
+    model = play("alice", EVERY_SEARCH, "Shared.\nSource: New Parent Leave")
+    assert model.reply == "Shared.\nSource: New Parent Leave"
     assert [c.id for c in contributions.everything()] == ["C1"]
 
 

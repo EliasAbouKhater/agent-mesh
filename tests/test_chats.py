@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessage
 from team_assistant import chats
 from team_assistant.data import notes
 from team_assistant.graph import invoke, run_turn
-from team_assistant.nodes import agent_turn
+from team_assistant.nodes import agent_turn, talk
 from tests.conftest import person
 from tests.fake_model import EchoModel, EndlessModel
 
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture
 def echo(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fake")
-    monkeypatch.setattr(agent_turn, "_build_llm", EchoModel)
+    monkeypatch.setattr(agent_turn, "build_llm", EchoModel)
 
 
 def say(name: str, text: str) -> str:
@@ -98,7 +98,7 @@ def test_the_model_sees_recent_messages_and_never_half_a_tool_call(team, play, m
 
 def test_a_model_that_calls_tools_for_ever_is_stopped_with_a_message(team, play, monkeypatch):
     model = EndlessModel(("update_own_memory", {"note": "again"}))
-    monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+    monkeypatch.setattr(agent_turn, "build_llm", lambda: model)
     monkeypatch.setenv("LLM_API_KEY", "fake")
     assert say("alice", "go") == agent_turn.LIMIT_REPLY
     assert len(model.seen) == agent_turn.MAX_TOOL_CALLS + 1
@@ -135,7 +135,7 @@ def test_a_call_that_cannot_be_read_is_answered_and_saved_whole(team, play, scri
 
     model.invoke = invoke_broken
     assert say("alice", "go") == "sorry"
-    assert model.seen[1][-1].content == agent_turn.UNREADABLE
+    assert model.seen[1][-1].content == talk.UNREADABLE
     assert_whole(model.seen[1])
     later = play("alice", "ok").seen[0]
     assert_whole(later)

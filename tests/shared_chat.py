@@ -29,8 +29,8 @@ def run(sender_of: Callable[[str], Sender], turn: Callable[..., FakeModel]) -> N
     assert members.by_sender(sender_of("dana")) is None
     assert turn("boss", text="yes A1").reply == "Approved J1: dana (Dana) is now a member."
 
-    answered = turn("dana", [("search_knowledge", QUESTION)], "see New Parent Leave")
-    assert answered.reply.startswith("see New Parent Leave")
+    answered = turn("dana", [("search_knowledge", QUESTION)], "12 weeks.\nSource: New Parent Leave")
+    assert answered.reply.startswith("12 weeks.\nSource: New Parent Leave")
     assert "J1 to join was approved" in answered.reply
     assert Answer.model_validate_json(answered.results[0]).results[0].page == "New Parent Leave"
     assert members.by_sender(sender_of("dana")).handle == "dana"

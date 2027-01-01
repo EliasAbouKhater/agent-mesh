@@ -40,7 +40,7 @@ Before approving a contribution:
 - Is the problem clearly described?
 - Is the solution actionable (not just "restart it")?
 - Are the tags reasonable?
-- Is it new? Look for similar entries with `search_knowledge`.
+- Is it new? Look for similar entries with `check_similar`.
 
 When rejecting, always give a specific reason via the `note` argument — the member will see it.
 

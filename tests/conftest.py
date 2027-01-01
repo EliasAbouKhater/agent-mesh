@@ -78,7 +78,7 @@ def script_model(monkeypatch):
 
     def use(*script) -> FakeModel:
         model = FakeModel(*script)
-        monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+        monkeypatch.setattr(agent_turn, "build_llm", lambda: model)
         return model
 
     return use

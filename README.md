@@ -31,6 +31,9 @@ command line, Telegram or web
      agent turn          prompt and tools for that role, then a loop of
           │              model and tool calls, with a limit
           ▼
+    answer check         does an answer from the knowledge base name a page
+          │              that was really found? if not, one second try
+          ▼
         reply            with the messages from others that wait for this person
 ```
 
@@ -59,7 +62,7 @@ The answer `yes A1` is read by code before any model sees it (`team_assistant/no
 
 ### The audit log
 
-Every change goes into a log: who, through which channel, did what to which ID, when, and how it ended. So do prepared actions, a look at a member's notes, and every call or yes that was refused or failed (`team_assistant/data/audit.py`). What was done is written in the same transaction as the thing itself, so there is no change without its entry. It holds no message text, only names, IDs and results. Plain searches and lists are not in it, nor are calls the app never ran because the message was over its limit, nor people added with `--seed`.
+Every change goes into a log: who, through which channel, did what to which ID, when, and how it ended. So do prepared actions, a look at a member's notes, and every call or yes that was refused or failed (`team_assistant/data/audit.py`). What was done is written in the same transaction as the thing itself, so there is no change without its entry. It holds no message text, only names, IDs and results. Plain searches and lists are not in it, nor are calls the app never ran because the message was over its limit or already in its answer check, nor people added with `--seed`.
 
 The app only adds to the log, and the database refuses to change or delete an entry. Somebody who can edit the database file can still get around that. The manager asks their assistant for the last entries.
 
@@ -70,6 +73,16 @@ Handbook pages, solutions, notes, names and messages from other people can hold 
 A model can still fall for it. The tests assume that it does: with a model that obeys every planted instruction, nothing is decided, nothing is sent to the team and a member gets nobody else's notes. That part is kept by code, not by the prompt.
 
 Replies lose control codes on their way out, so a text can't redraw the reader's terminal.
+
+### The answer check
+
+An answer from the knowledge base ends with its source, such as `Source: New Parent Leave`. After the assistant's turn, code holds that against what the searches of this message returned (`team_assistant/citations.py`, `team_assistant/nodes/answer_check.py`):
+
+- A page that a search returned passes. A source is needed once the handbook was searched; small talk needs none.
+- An invented page, a page from an earlier message or a missing source sends the answer back to the model once. In that second try it can only search, so nothing is sent or submitted twice.
+- If it is still wrong, the person gets "I could not find that in the handbook." If no search was completed, it says "I could not check the handbook for that." instead.
+
+The check knows only whether the page was found, not whether it holds the answer: a wrong claim with a real page below it passes. An answer the model gives without searching and without naming a source passes too.
 
 ### Joining
 

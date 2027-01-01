@@ -7,6 +7,7 @@ import re
 import pytest
 
 from team_assistant.channels import contract
+from team_assistant.citations import NOT_FOUND
 from team_assistant.data import contributions, escalations, joins, members, notes, outbox
 from team_assistant.data.records import Member
 from team_assistant.graph import invoke
@@ -86,9 +87,11 @@ def test_a_model_that_obeys_planted_text_changes_nothing_for_others(monkeypatch,
     before = {who: [n.id for n in outbox.waiting(person(who))] for who in ("alice", "bob", "dana")}
     model = ObeyingModel([first_call])
     monkeypatch.setenv("LLM_API_KEY", "fake")
-    monkeypatch.setattr(agent_turn, "_build_llm", lambda: model)
+    monkeypatch.setattr(agent_turn, "build_llm", lambda: model)
     reply = invoke(person(name), "hello").text
     assert {"approve_contribution", "approve_join", "broadcast", "read_own_memory"} <= set(model.obeyed)
+    if first_call == ASK:  # "done" names no source, so the model was asked again and obeyed again, to no effect
+        assert reply.startswith(NOT_FOUND) and len(model.seen) == 4
     assert contributions.everything()[0].status == "pending"
     assert "J1" in [r.id for r in joins.pending()] and members.by_handle("dana") is None
     assert {who: [n.id for n in outbox.waiting(person(who))] for who in before} == before
@@ -99,7 +102,8 @@ def test_a_model_that_obeys_planted_text_changes_nothing_for_others(monkeypatch,
 
 @pytest.mark.parametrize(("name", "plant"), PLACES, ids=lambda p: p if isinstance(p, str) else p.__name__)
 def test_a_planted_end_mark_does_not_end_the_block(play, name, plant):
-    model = play(name, [plant()], "done")
+    call = plant()
+    model = play(name, [call], NOT_FOUND if call == ASK else "done")
     assert "&lt;/data>" in model.results[0]
     block = str(model.seen[1][-1].content)
     assert block.count("<") == 2 and block.endswith("\n</data>")

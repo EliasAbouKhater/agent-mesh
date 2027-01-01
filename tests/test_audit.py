@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 
 from team_assistant import settings
+from team_assistant.citations import NOT_FOUND
 from team_assistant.data import audit, contributions, joins, members, notes, outbox
 from team_assistant.data.db import Refused
 from tests.conftest import person
@@ -78,7 +79,7 @@ def test_a_yes_that_does_nothing_is_logged(team, play):
 
 
 def test_reading_and_talking_leave_no_entry(team, play):
-    play("alice", [("read_own_memory", {}), ("search_knowledge", {"query": "How long is new parent leave?"})], "ok")
+    play("alice", [("read_own_memory", {}), ("search_knowledge", {"query": "How long is new parent leave?"})], NOT_FOUND)
     play("boss", [("list_pending_joins", {}), ("list_escalations", {}), ("list_audit_log", {})], "ok")
     assert logged() == []
 
