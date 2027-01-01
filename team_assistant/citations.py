@@ -41,7 +41,7 @@ class Verdict(NamedTuple):
     wrong: str = ""
 
 
-def _canonical(name: str) -> str:
+def canonical(name: str) -> str:
     """One spelling for a name: without case, markup, quotes, extra spaces and a full stop at the end."""
     return " ".join(re.sub(r"[*_`\[\]\"“”]", "", name).split()).rstrip(" .,").casefold()
 
@@ -68,13 +68,25 @@ def _names(text: str, known: set[str]) -> Iterator[str]:
     """The single names in one such text. A page's own name can hold a comma or an "and", so a part is only split
     further while it is no known page as a whole."""
     for part in text.split(";"):
-        if _canonical(part) in known:
-            yield _canonical(part)
+        if canonical(part) in known:
+            yield canonical(part)
             continue
         for piece in part.split(","):
             piece = re.sub(r"^and\s+", "", piece.strip(), flags=re.IGNORECASE)
-            whole = _canonical(piece)
-            yield from [whole] if whole in known else map(_canonical, re.split(r"\s+and\s+", piece))
+            whole = canonical(piece)
+            yield from [whole] if whole in known else map(canonical, re.split(r"\s+and\s+", piece))
+
+
+def named(reply: str, pages: Iterable[str]) -> set[str]:
+    """The pages a reply names as its source, in their one spelling; `pages` are the names that are known."""
+    known = {canonical(page) for page in pages}
+    return {name for text in _written(reply) for name in _names(text, known)} - NO_NAME
+
+
+def without_source(reply: str) -> str:
+    """The reply without what it says about its source."""
+    kept = [line for line in reply.splitlines() if not LINE.fullmatch(line)]
+    return IN_BRACKETS.sub("", "\n".join(kept)).strip()
 
 
 def check(reply: str, pages: Iterable[str], searched: bool, needed: bool) -> Verdict:
@@ -82,13 +94,13 @@ def check(reply: str, pages: Iterable[str], searched: bool, needed: bool) -> Ver
 
     `searched`: a search of the handbook was completed, so a source is needed. `needed`: it is needed anyway.
     """
-    known = {_canonical(page) for page in pages}
-    named = {name for text in _written(reply) for name in _names(text, known)} - NO_NAME
-    if named - known:
+    known = {canonical(page) for page in pages}
+    sources = named(reply, known)
+    if sources - known:
         return Verdict(reply, UNKNOWN_PAGE)
-    if named:
+    if sources:
         return Verdict(reply)
-    if _canonical(NOT_FOUND) in _canonical(reply):
+    if canonical(NOT_FOUND) in canonical(reply):
         # Whatever else it says has no source, so only the sentence stays.
         return Verdict(NOT_FOUND) if searched else Verdict(reply, NO_SEARCH)
     return Verdict(reply, NO_PAGE if searched or needed else "")
