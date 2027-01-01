@@ -18,6 +18,7 @@ from .answer import Answer, Source
 log = logging.getLogger("team_assistant.server")
 mcp = FastMCP("team-knowledge")
 Limit = Annotated[int, Field(ge=1, le=10)]
+RESULTS = 8  # with 5, the piece that holds the answer was sometimes cut off behind others of its kind
 
 
 def _search(collections: list[str], query: str, top_k: int, nothing: str) -> Answer:
@@ -38,7 +39,7 @@ def _search(collections: list[str], query: str, top_k: int, nothing: str) -> Ans
 
 
 @mcp.tool
-def search_knowledge(query: str, top_k: Limit = 5) -> Answer:
+def search_knowledge(query: str, top_k: Limit = RESULTS) -> Answer:
     """Search the team handbook and the approved solutions by meaning.
 
     Use it for any question about how the team works (leave, benefits, policies, meetings) or a problem

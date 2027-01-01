@@ -1,7 +1,8 @@
 """The audit log: who did what to which ID, through which channel, when, and how it ended.
 
 In it: every change a person's assistant made or prepared, what the manager said yes to, a look at a member's
-notes, and every call that was refused or failed. Not in it: plain reads and searches, and anybody's words.
+notes, and every call that was refused or failed when it ran. Not in it: plain reads and searches, calls the app
+never ran (unreadable, over the limit, or other than a search in the answer check), and anybody's words.
 What was done is written in the same change as the thing itself, so neither is there without the other. Entries are
 only ever added: the database refuses to change or delete one.
 """

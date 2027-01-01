@@ -38,6 +38,12 @@ def test_a_client_lists_and_calls_both_tools(team, monkeypatch):
     assert (nothing.status, nothing.results) == ("not_found", [])
 
 
+def test_an_answer_behind_pieces_that_only_sound_closer_is_still_returned():
+    """Seen with the real model: five pieces about meetings in general hid the one that says how long this one is."""
+    answer = client.call("search_knowledge", {"query": "How long does a one on one meeting last at minimum?"})
+    assert any(r.page == "One on Ones" and "at least thirty minutes" in r.text for r in answer.results)
+
+
 @pytest.mark.parametrize("name,arguments", [("search_knowledge", PARENTS), ("check_similar", PROJECTOR)])
 def test_without_an_index_the_server_says_unavailable(tmp_path, monkeypatch, name, arguments):
     monkeypatch.setenv("KNOWLEDGE_PATH", str(tmp_path / "nothing"))
