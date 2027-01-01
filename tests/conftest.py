@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from team_assistant.channels.telegram_bot import on_message
 from team_assistant.data import members, outbox
 from team_assistant.data.records import Member, Sender
 from team_assistant.graph import invoke
 from team_assistant.knowledge import index
 from team_assistant.nodes import agent_turn
-from team_assistant.telegram_gateway import on_message
 from team_assistant.tools import client
 from team_assistant.tools.server import mcp
 from tests.fake_model import FakeModel

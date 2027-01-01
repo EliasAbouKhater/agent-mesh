@@ -5,7 +5,7 @@ type their way into somebody else's account. An ID that is not in the team is a
 newcomer, who can ask to join.
 
 Set TELEGRAM_BOT_TOKEN in the environment to enable this. Without a token,
-`python -m team_assistant.telegram_gateway` exits cleanly with a hint.
+`python -m team_assistant.channels.telegram_bot` exits cleanly with a hint.
 """
 
 from __future__ import annotations
@@ -17,11 +17,11 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
-from . import settings
-from .data import outbox
-from .data.records import Sender
-from .graph import invoke
-from .state import Reply
+from .. import settings
+from ..data import outbox
+from ..data.records import Sender
+from ..graph import invoke
+from ..state import Reply
 
 log = logging.getLogger("team_assistant.telegram")
 
@@ -54,10 +54,10 @@ def main() -> int:
     token = settings.telegram_bot_token()
     if not token:
         print(
-            "TELEGRAM_BOT_TOKEN is not set. Add it to your .env or run the CLI demo instead:",
+            "TELEGRAM_BOT_TOKEN is not set. Add it to your .env or use the command line instead:",
             file=sys.stderr,
         )
-        print("    python -m team_assistant.cli_demo --seed && python -m team_assistant.cli_demo", file=sys.stderr)
+        print("    python -m team_assistant --seed && python -m team_assistant", file=sys.stderr)
         return 1
 
     app = Application.builder().token(token).build()

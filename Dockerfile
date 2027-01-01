@@ -10,6 +10,6 @@ COPY handbook ./handbook
 
 ENV PYTHONUNBUFFERED=1
 
-# Default: Telegram gateway. Override the command to run the CLI demo instead:
-#   docker run ... python -m team_assistant.cli_demo --seed
-CMD ["python", "-m", "team_assistant.telegram_gateway"]
+# Default: Telegram gateway. Override the command to use the command line instead:
+#   docker run ... python -m team_assistant --seed
+CMD ["python", "-m", "team_assistant.channels.telegram_bot"]

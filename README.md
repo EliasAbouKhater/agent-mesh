@@ -62,6 +62,10 @@ Everything is kept in one SQLite file, so the command line and the Telegram bot 
 
 The handbook searches run on an MCP server that the app starts itself (`team_assistant/tools/server.py`). A search that failed says it is down. It never passes for "no match", and nothing is submitted while it is down.
 
+## Channels
+
+Every way in hands the app the same thing, a channel, a sender ID and a text, and sends back one reply (`team_assistant/channels/contract.py`). The command line is the default. A sender ID counts only inside its channel: the same ID on another channel is another person. One person's messages are answered one at a time.
+
 ## Quick start
 
 ```bash
@@ -72,14 +76,14 @@ pip install -r requirements.txt
 cp config/example.env .env                  # then set LLM_API_KEY in .env
 
 python -m team_assistant.knowledge          # build the search index (first time: downloads a small model)
-python -m team_assistant.cli_demo --seed    # a manager and two members, alice and bob
-python -m team_assistant.cli_demo           # chat as the manager
-python -m team_assistant.cli_demo --as alice
+python -m team_assistant --seed             # a manager and two members, alice and bob
+python -m team_assistant                    # chat as the manager
+python -m team_assistant --as alice
 ```
 
 Without a key the app runs in offline mode: it only repeats your message.
 
-For Telegram, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.telegram_gateway`.
+For Telegram, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.channels.telegram_bot`.
 
 ## Settings
 

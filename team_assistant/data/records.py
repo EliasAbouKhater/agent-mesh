@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Role = Literal["manager", "member"]
 Status = Literal["pending", "approved", "rejected"]
+Channel = Literal["cli", "telegram", "web"]
 
 # Somebody's name in the team. One spelling only, and safe as a file name.
 HANDLE_PATTERN = r"^[a-z][a-z0-9_]{1,30}$"
@@ -35,8 +36,8 @@ class Sender(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    channel: str  # "cli" or "telegram"
-    sender_id: str
+    channel: Channel
+    sender_id: Filled
 
 
 class Member(BaseModel):
