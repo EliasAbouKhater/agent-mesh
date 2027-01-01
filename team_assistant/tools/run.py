@@ -19,7 +19,7 @@ from ..data.db import Refused
 from ..data.records import AuditResult, Sender
 from ..state import Caller
 from ..untrusted import as_data
-from . import KNOWN_NAMES, client, tools_for
+from . import KNOWN_NAMES, SEARCH_NAMES, client, tools_for
 
 log = logging.getLogger("team_assistant.tools")
 
@@ -56,7 +56,7 @@ def notes_left(messages: Iterable[BaseMessage]) -> list[str]:
 
 def _log_not_done(call: ToolCall, sender: Sender, found: set[str] | None, result: AuditResult) -> None:
     """Put a call that did nothing in the audit log, without a word the model made up."""
-    name = call["name"] if call["name"] in KNOWN_NAMES | (found or set()) else "unknown_tool"
+    name = call["name"] if call["name"] in KNOWN_NAMES | SEARCH_NAMES | (found or set()) else "unknown_tool"
     named = str(call["args"].get(ITEM_FIELDS.get(name, ""), ""))
     item = named.strip().lstrip("#").upper()
     try:
@@ -76,7 +76,9 @@ def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMess
     member = members.by_sender(sender)
     allowed = {tool.name: tool for tool in tools_for(member.role if member else "newcomer")}
     tool = allowed.get(call["name"])
-    searching = tool is None and member is not None and (found is None or call["name"] in found)
+    # Whether a call is allowed never depends on the server being up, so a refusal is told and logged as one.
+    searches = SEARCH_NAMES if found is None else found
+    searching = tool is None and member is not None and call["name"] in searches
     note = status = ""
     pages: list[str] = []
     ended: AuditResult = "done"  # what was done is logged where it is written
@@ -85,7 +87,8 @@ def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMess
             answer = client.call(call["name"], call["args"])
             result = answer.model_dump_json()
             status, pages = answer.status, [source.page for source in answer.results]
-            note = DOWN_NOTE if answer.status == "unavailable" else ""
+            if answer.status == "unavailable":
+                ended, note = "failed", DOWN_NOTE
         elif tool is None:
             result = f"'{call['name']}' is not allowed for this person. Nothing was done."
             ended = "not_allowed"

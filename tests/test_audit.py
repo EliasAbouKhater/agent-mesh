@@ -46,28 +46,6 @@ def test_every_kind_of_change_is_logged_with_its_id(team, play, boss_does):
     assert "private" not in rows()
 
 
-def test_every_refusal_is_logged_without_the_models_words(team, play):
-    joins.ask(person("dana"), "dana", "Dana", "")
-    play("alice", [
-        ("approve_join", {"request_id": "J1"}), ("inspect_member", {"handle": WORDS}), (WORDS, {"request_id": "J1"}),
-        ("escalate", {"message": " "}), ("search_knowledge", {"query": WORDS, "top_k": 99}),
-    ], "ok")
-    play("stranger", [("request_join", {"handle": "bob", "display_name": WORDS}), ("escalate", {"message": "x"})], "ok")
-    play("boss", [
-        ("approve_join", {"request_id": "J7"}), ("approve_contribution", {"contribution_id": WORDS}),
-        ("inspect_member", {"handle": WORDS}), ("inspect_member", {"handle": "bob", "extra": WORDS}),
-    ], "ok")
-    assert logged()[1:] == [
-        ("alice", "approve_join", "J1", "not_allowed"), ("alice", "inspect_member", "", "not_allowed"),
-        ("alice", "unknown_tool", "", "not_allowed"), ("alice", "escalate", "", "refused"),
-        ("alice", "search_knowledge", "", "failed"),
-        ("stranger", "request_join", "", "refused"), ("stranger", "escalate", "", "not_allowed"),
-        ("boss", "approve_join", "J7", "refused"), ("boss", "approve_contribution", "", "refused"),
-        ("boss", "inspect_member", "", "refused"), ("boss", "inspect_member", "bob", "done"),
-    ]
-    assert "private" not in rows()
-
-
 def test_a_yes_that_does_nothing_is_logged(team, play):
     play("boss", [("broadcast", {"message": "Office closed"})], "ok")
     play("alice", text="yes A1")

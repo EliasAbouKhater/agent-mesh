@@ -51,6 +51,7 @@ def tools_for(role: TurnRole) -> list[BaseTool]:
 
 
 KNOWN_NAMES = frozenset(tool.name for tool in [*MANAGER_TOOLS, *NEWCOMER_TOOLS])
+SEARCH_NAMES = frozenset({"search_knowledge", "check_similar"})  # what counts as a search while the server is down
 
 
-__all__ = ["KNOWN_NAMES", "MANAGER_TOOLS", "MEMBER_TOOLS", "NEWCOMER_TOOLS", "tools_for"]
+__all__ = ["KNOWN_NAMES", "MANAGER_TOOLS", "MEMBER_TOOLS", "NEWCOMER_TOOLS", "SEARCH_NAMES", "tools_for"]
