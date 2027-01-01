@@ -8,6 +8,7 @@ from langchain_core.tools import InjectedToolArg, tool
 
 from ..data import contributions, escalations, joins
 from ..state import Caller
+from . import client
 
 
 @tool
@@ -44,7 +45,10 @@ def log_solution(
     for duplicates. If a very close match exists, discuss with the user before
     submitting rather than creating a duplicate.
 
-    The entry waits until the manager approves or rejects it.
+    The entry waits until the manager approves or rejects it. While the knowledge
+    search is down nothing can be submitted.
     """
+    if client.call("check_similar", {"title": title, "problem": problem}).status == "unavailable":
+        raise client.SearchDown("the knowledge search is down, so duplicates can't be checked; try again later")
     contribution = contributions.submit(caller.handle, title, problem, solution, tags or [])
     return f"Contribution {contribution.id} is waiting for the manager. The decision comes with a later reply."

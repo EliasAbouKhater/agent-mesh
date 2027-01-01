@@ -1,4 +1,7 @@
-"""Tool exports — grouped by who can call them."""
+"""The app's own tools, grouped by who can call them.
+
+The knowledge searches are not here: members and managers find them on the MCP server (see `client.py`).
+"""
 
 from langchain_core.tools import BaseTool
 
@@ -16,11 +19,8 @@ from .admin import (
 )
 from .member import escalate, log_solution, request_join
 from .memory_tool import read_own_memory, update_own_memory
-from .search import check_similar, search_knowledge
 
 MEMBER_TOOLS = [
-    search_knowledge,
-    check_similar,
     log_solution,
     escalate,
     read_own_memory,

@@ -15,26 +15,42 @@ from ..data import members
 from ..data.db import Refused
 from ..data.records import Sender
 from ..state import Caller
-from . import tools_for
+from . import client, tools_for
 
 log = logging.getLogger("team_assistant.tools")
 
 
-def run_tool(call: ToolCall, sender: Sender) -> ToolMessage:
-    """The result of one tool call as a message for the model; a tool that fails never ends the turn."""
+# A tool message can carry a note as its artifact: the app puts it below the reply, the model may not say it.
+DOWN_NOTE = "Note: the knowledge search is down right now, so the knowledge base could not be checked."
+
+
+def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMessage:
+    """The result of one tool call as a message for the model; a tool that fails never ends the turn.
+
+    `found` names the tools the knowledge server listed this turn, None when it could not be reached.
+    """
     member = members.by_sender(sender)
     allowed = {tool.name: tool for tool in tools_for(member.role if member else "newcomer")}
     tool = allowed.get(call["name"])
-    if tool is None:
-        result = f"'{call['name']}' is not allowed for this person. Nothing was done."
-    else:
-        caller = Caller(sender=sender, handle=member.handle if member else "")
-        arguments: dict[str, object] = {**call["args"], "caller": caller}
-        try:
-            result = str(tool.invoke(arguments))
-        except Refused as reason:
-            result = f"Refused, nothing was changed: {reason}."
-        except Exception as error:
-            log.exception("tool %s failed", tool.name)
-            result = f"Tool error, it did not work: {error}"
-    return ToolMessage(content=result, tool_call_id=call["id"])
+    searching = tool is None and member is not None and (found is None or call["name"] in found)
+    note: str | None = None
+    try:
+        if searching:
+            answer = client.call(call["name"], call["args"])
+            result = answer.model_dump_json()
+            note = DOWN_NOTE if answer.status == "unavailable" else None
+        elif tool is None:
+            result = f"'{call['name']}' is not allowed for this person. Nothing was done."
+        else:
+            caller = Caller(sender=sender, handle=member.handle if member else "")
+            arguments: dict[str, object] = {**call["args"], "caller": caller}
+            # Invoked as a tool call, so a tool's note comes back with its result.
+            ran = tool.invoke({"type": "tool_call", "name": tool.name, "args": arguments, "id": str(call["id"])})
+            result, note = str(ran.content), ran.artifact
+    except Refused as reason:
+        result = f"Refused, nothing was changed: {reason}."
+        note = DOWN_NOTE if isinstance(reason, client.SearchDown) else None
+    except Exception as error:
+        log.exception("tool %s failed", call["name"])
+        result = f"Tool error, it did not work: {error}"
+    return ToolMessage(content=result, tool_call_id=call["id"], artifact=note)
