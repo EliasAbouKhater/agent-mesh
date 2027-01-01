@@ -1,0 +1,2 @@
+# Only for the Telegram bot; everything else works without it.
+python-telegram-bot>=21.6

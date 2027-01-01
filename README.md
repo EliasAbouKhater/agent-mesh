@@ -83,7 +83,7 @@ python -m team_assistant --as alice
 
 Without a key the app runs in offline mode: it only repeats your message.
 
-For Telegram, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.channels.telegram_bot`.
+For Telegram, which is optional, `pip install -r requirements-telegram.txt`, set `TELEGRAM_BOT_TOKEN` in `.env` and run `python -m team_assistant.channels.telegram_bot`. The bot answers private chats only, one person's messages in order and different people side by side. A long reply arrives in parts.
 
 ## Settings
 

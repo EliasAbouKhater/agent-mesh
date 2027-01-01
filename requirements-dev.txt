@@ -1,5 +1,6 @@
 # Everything the checks need: the app itself plus the test and lint tools.
 -r requirements.txt
+-r requirements-telegram.txt
 pytest==8.3.3
 pytest-asyncio==0.24.0
 ruff==0.8.4

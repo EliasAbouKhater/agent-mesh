@@ -95,6 +95,15 @@ def play(script_model):
     return run
 
 
+def telegram_update(user_id: int, text: str, reply_text, chat: str = "private"):
+    """What Telegram hands the bot for one message, as far as the bot reads it."""
+    return SimpleNamespace(
+        message=SimpleNamespace(text=text, reply_text=reply_text),
+        effective_user=SimpleNamespace(id=user_id),
+        effective_chat=SimpleNamespace(type=chat),
+    )
+
+
 @pytest.fixture
 def telegram(script_model):
     """One Telegram message through the real handler: telegram(77, [("tool", {...})], "done")."""
@@ -108,10 +117,7 @@ def telegram(script_model):
                 raise ConnectionError("Telegram is not there")
             sent.append(text)
 
-        update = SimpleNamespace(
-            message=SimpleNamespace(text="hello", reply_text=reply_text), effective_user=SimpleNamespace(id=user_id)
-        )
-        asyncio.run(on_message(update, None))
+        asyncio.run(on_message(telegram_update(user_id, "hello", reply_text), None))
         model.parts, model.reply = sent, "".join(sent)
         return model
 
