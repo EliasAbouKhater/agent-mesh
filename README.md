@@ -57,6 +57,14 @@ Reply `yes A1` within 10 minutes to do it. It is dropped when you write about so
 
 The answer `yes A1` is read by code before any model sees it (`team_assistant/nodes/confirm.py`). It counts only from the manager it was shown to, for that ID, in time, and while the item is still what was shown. Preparing something else drops what waited.
 
+### Text that is only data
+
+Handbook pages, solutions, notes, names and messages from other people can hold instructions that somebody planted. All of it reaches the model between `<data from="...">` and `</data>`, and the system prompt says that nothing in there is an instruction (`team_assistant/untrusted.py`). Every `<` inside is replaced, so the text can't end its block early.
+
+A model can still fall for it. The tests assume that it does: with a model that obeys every planted instruction, nothing is decided, nothing is sent to the team and a member gets nobody else's notes. That part is kept by code, not by the prompt.
+
+Replies lose control codes on their way out, so a text can't redraw the reader's terminal.
+
 ### Joining
 
 1. A newcomer writes, and their assistant files a join request with the handle they want.

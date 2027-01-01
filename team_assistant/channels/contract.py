@@ -17,6 +17,7 @@ from ..data import outbox
 from ..data.records import Sender
 from ..graph import invoke
 from ..state import Reply
+from ..text import printable
 
 log = logging.getLogger("team_assistant.channels")
 
@@ -48,5 +49,5 @@ def deliver(message: Message, send: Callable[[str], None]) -> None:
         except Exception:
             log.exception("could not answer a message")
             reply = Reply(text=ERROR_REPLY)
-        send(reply.text or NO_REPLY)
+        send(printable(reply.text) or NO_REPLY)
         outbox.mark_delivered(reply.notice_ids)

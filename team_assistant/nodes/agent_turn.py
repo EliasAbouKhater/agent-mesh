@@ -16,6 +16,7 @@ from ..data import notes
 from ..state import TeamState
 from ..tools import client, tools_for
 from ..tools.run import DOWN_NOTE, run_tool
+from ..untrusted import RULE, as_data
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PROMPTS = {"manager": "manager.md", "member": "member.md", "newcomer": "newcomer.md"}
@@ -43,13 +44,14 @@ def _build_llm() -> ChatOpenAI:
 
 
 def _render_system(prompt_file: str, handle: str, display_name: str) -> str:
-    template = _load_prompt(prompt_file)
+    """The prompt of the role. The person's name and notes are text somebody wrote, so they go in as data."""
     kept = notes.read(handle) if handle else ""
-    return template.format(
+    prompt = _load_prompt(prompt_file).format(
         handle=handle,
-        display_name=display_name,
-        memory=kept or "(no memory yet)",
+        display_name=as_data("display name", display_name),
+        memory=as_data("notes", kept) if kept else "(no memory yet)",
     )
+    return f"{prompt}\n{RULE}"
 
 
 def _readable(response: AIMessage) -> tuple[AIMessage, set[str]]:

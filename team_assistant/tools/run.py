@@ -1,4 +1,4 @@
-"""Runs one tool call of the model. Every tool call goes through here.
+"""Runs one tool call of the model. Every tool call goes through here, and its result goes back marked as data.
 
 Two things are decided by code and never by the model:
 - who is asking: the caller comes from the turn's state and replaces whatever the model sent for it;
@@ -15,6 +15,7 @@ from ..data import members
 from ..data.db import Refused
 from ..data.records import Sender
 from ..state import Caller
+from ..untrusted import as_data
 from . import client, tools_for
 
 log = logging.getLogger("team_assistant.tools")
@@ -53,4 +54,4 @@ def run_tool(call: ToolCall, sender: Sender, found: set[str] | None) -> ToolMess
     except Exception as error:
         log.exception("tool %s failed", call["name"])
         result = f"Tool error, it did not work: {error}"
-    return ToolMessage(content=result, tool_call_id=call["id"], artifact=note)
+    return ToolMessage(content=as_data(call["name"], result), tool_call_id=call["id"], artifact=note)
